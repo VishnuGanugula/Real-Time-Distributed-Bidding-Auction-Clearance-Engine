@@ -15,7 +15,7 @@ public class SwaggerConfig
     {
         return new OpenAPI()
                 .info(new Info()
-                        .title("Payment Service API")
+                        .title("User Service API")
                         .version("1.0")
                         .description("REST API Documentation")
                         .contact(new Contact()
