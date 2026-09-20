@@ -3,16 +3,16 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import com.klef.soa.sdp.entity.PaymentStatus;
-import com.klef.soa.sdp.entity.Payments;
+import com.klef.soa.sdp.entity.Payment;
 
 import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface PaymentRepository extends JpaRepository<Payments, Long> 
+public interface PaymentRepository extends JpaRepository<Payment, Long> 
 {
 
-    Optional<Payments> findByGatewayTransactionId(String gatewayTransactionId);
+    Optional<Payment> findByGatewayTransactionId(String gatewayTransactionId);
 
-    List<Payments> findByStatus(PaymentStatus status);
+    List<Payment> findByStatus(PaymentStatus status);
 }
