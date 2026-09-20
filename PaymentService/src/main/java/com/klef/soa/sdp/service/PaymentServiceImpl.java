@@ -1,6 +1,10 @@
 package com.klef.soa.sdp.service;
 
 import java.time.LocalDateTime;
+
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import lombok.RequiredArgsConstructor;
+
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -15,6 +19,7 @@ import com.klef.soa.sdp.entity.PaymentStatus;
 import com.klef.soa.sdp.exception.ResourceNotFoundException;
 import com.klef.soa.sdp.entity.Payment;
 import com.klef.soa.sdp.repository.PaymentRepository;
+
 
 @Service
 public class PaymentServiceImpl implements PaymentService
@@ -72,9 +77,12 @@ public class PaymentServiceImpl implements PaymentService
 
         return mapToResponse(updatedPayment);
     }
-
     @Override
     @Transactional
+    @CircuitBreaker(
+            name = "ExternalPaymentGateway", 
+            fallbackMethod = "refundPaymentFallback"
+    )
     public PaymentResponse refundPayment(Long id) 
     {
         Payment payment = repository.findById(id)
@@ -84,6 +92,9 @@ public class PaymentServiceImpl implements PaymentService
         if (payment.getStatus() != PaymentStatus.COMPLETED) {
             throw new IllegalStateException("Cannot refund a payment that is currently: " + payment.getStatus());
         }
+        
+        System.out.println("Attempting to connect to External Payment Gateway for refund...");
+        // throw new RuntimeException("External Gateway is down!"); // Uncomment to test fallback
 
         payment.setStatus(PaymentStatus.REFUNDED);
         payment.setUpdatedAt(LocalDateTime.now());
@@ -91,6 +102,22 @@ public class PaymentServiceImpl implements PaymentService
         Payment refundedPayment = repository.save(payment);
 
         return mapToResponse(refundedPayment);
+    }
+
+    public PaymentResponse refundPaymentFallback(Long id, Throwable throwable) 
+    {
+        System.out.println("================================");
+        System.out.println("External Payment Gateway is unavailable!");
+        System.out.println("Circuit Breaker Fallback executed for Payment ID: " + id);
+        System.out.println("Reason: " + throwable.getMessage());
+        System.out.println("================================");
+
+        // Return a safe default response indicating the refund is queued/delayed, 
+        // rather than crashing the user's application.
+        return PaymentResponse.builder()
+                .paymentId(id)
+                .status("REFUND_DELAYED_DUE_TO_GATEWAY_OUTAGE")
+                .build();
     }
 
     @Override
@@ -102,7 +129,6 @@ public class PaymentServiceImpl implements PaymentService
                 .collect(Collectors.toList());
     }
 
-    // Helper method matching your mapToResponse style
     private PaymentResponse mapToResponse(Payment payment) 
     {
         return PaymentResponse.builder()
