@@ -6,6 +6,7 @@
 	</section>
 	<section name="MavenProjectImportWizardPage">
 		<list key="rootDirectory">
+			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/UserService"/>
 			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/PaymentService"/>
 		</list>
 		<list key="projectNameTemplate">
