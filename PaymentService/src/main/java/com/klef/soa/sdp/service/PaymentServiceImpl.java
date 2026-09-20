@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.klef.soa.sdp.dto.PaymentRequest;
 import com.klef.soa.sdp.dto.PaymentResponse;
 import com.klef.soa.sdp.entity.PaymentStatus;
+import com.klef.soa.sdp.exception.ResourceNotFoundException;
 import com.klef.soa.sdp.entity.Payment;
 import com.klef.soa.sdp.repository.PaymentRepository;
 
@@ -74,7 +75,7 @@ public class PaymentServiceImpl implements PaymentService
 
     @Override
     @Transactional
-    public PaymentResponseDto refundPayment(Long id) 
+    public PaymentResponse refundPayment(Long id) 
     {
         Payment payment = repository.findById(id)
                 .orElseThrow(() -> 
