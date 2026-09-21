@@ -6,6 +6,11 @@
 	</section>
 	<section name="MavenProjectImportWizardPage">
 		<list key="rootDirectory">
+			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/EurekaService"/>
+			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/BiddingService"/>
+			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/AuthService"/>
+			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/AuctionService"/>
+			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/APIGateway"/>
 			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/UserService"/>
 			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/PaymentService"/>
 		</list>

@@ -1,4 +1,4 @@
-package com.klef.soa.sdp.service.impl;
+package com.klef.soa.sdp.service;
 
 import com.klef.soa.sdp.dto.BidDTO;
 import com.klef.soa.sdp.entity.Bid;
