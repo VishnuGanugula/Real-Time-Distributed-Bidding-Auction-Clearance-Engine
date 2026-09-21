@@ -1,19 +1,17 @@
 package com.klef.soa.sdp.service;
 
-import com.klef.soa.sdp.dto.BidDTO;
-import com.klef.soa.sdp.entity.Bid;
+import com.klef.soa.sdp.dto.BidRequestDto;
+import com.klef.soa.sdp.dto.BidResponseDto;
 
 import java.util.List;
 
 public interface BidService {
 
-    Bid createBid(BidDTO bidDTO);
+    BidResponseDto placeBid(Long userId, BidRequestDto request);
 
-    List<Bid> getAllBids();
+    List<BidResponseDto> getBidsByAuctionId(Long auctionId);
 
-    Bid getBidById(Long id);
+    List<BidResponseDto> getBidsByBidderId(Long bidderId);
 
-    Bid updateBid(Long id, BidDTO bidDTO);
-
-    void deleteBid(Long id);
+    BidResponseDto getHighestBid(Long auctionId);
 }

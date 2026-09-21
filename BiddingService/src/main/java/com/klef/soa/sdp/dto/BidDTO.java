@@ -1,20 +1,24 @@
 package com.klef.soa.sdp.dto;
 
+import com.klef.soa.sdp.entity.BidStatus;
+
+import java.math.BigDecimal;
+
 public class BidDTO {
 
-    private Double amount;
+    private BigDecimal amount;
     private Long bidderId;
     private Long auctionId;
-    private String status;
+    private BidStatus status;
 
     public BidDTO() {
     }
 
-    public Double getAmount() {
+    public BigDecimal getAmount() {
         return amount;
     }
 
-    public void setAmount(Double amount) {
+    public void setAmount(BigDecimal amount) {
         this.amount = amount;
     }
 
@@ -34,11 +38,11 @@ public class BidDTO {
         this.auctionId = auctionId;
     }
 
-    public String getStatus() {
+    public BidStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(BidStatus status) {
         this.status = status;
     }
 }
