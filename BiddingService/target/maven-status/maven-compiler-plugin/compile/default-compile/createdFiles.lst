@@ -1,0 +1,10 @@
+com\klef\soa\sdp\entity\Bid.class
+com\klef\soa\sdp\service\impl\BidServiceImpl.class
+com\klef\soa\sdp\exception\ResourceNotFoundException.class
+com\klef\soa\sdp\controller\BidController.class
+com\klef\soa\sdp\service\BidService.class
+com\klef\soa\sdp\exception\GlobalExceptionHandler.class
+com\klef\soa\sdp\dto\BidDTO.class
+com\klef\soa\sdp\configuration\SwaggerConfig.class
+com\klef\soa\sdp\repository\BidRepository.class
+com\klef\soa\sdp\BiddingServiceApplication.class
