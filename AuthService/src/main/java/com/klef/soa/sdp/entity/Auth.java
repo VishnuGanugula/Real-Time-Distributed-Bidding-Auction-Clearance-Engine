@@ -25,7 +25,7 @@ public class Auth
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private long id;
 	
-	@Column(nullable = false)
+	@Column(nullable =  false)
 	private String name;
 	@Column(nullable = false, unique = true)
 	private String email;
@@ -37,4 +37,5 @@ public class Auth
 	@Enumerated(EnumType.STRING)
     @Column(nullable = false)
 	private Role role;
+	
 }

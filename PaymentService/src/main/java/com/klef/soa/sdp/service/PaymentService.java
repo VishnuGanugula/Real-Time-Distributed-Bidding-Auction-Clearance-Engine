@@ -21,10 +21,4 @@ public interface PaymentService {
     
     // Find stuck payments (For internal cron jobs)
     List<PaymentResponse> getStuckPendingPayments();
-
-    PaymentResponse checkout(PaymentRequest request);
-
-    PaymentResponse handleWebhook(java.util.Map<String, String> payload);
-
-    PaymentResponse processWinningBid(Long auctionId, Long userId, Double amount);
 }

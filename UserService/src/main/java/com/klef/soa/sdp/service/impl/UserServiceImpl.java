@@ -60,18 +60,4 @@ public class UserServiceImpl implements UserService {
         getUserById(id);
         userRepository.deleteById(id);
     }
-
-    @Override
-    public User banUser(Long id) {
-        User user = getUserById(id);
-        user.setStatus(false);
-        return userRepository.save(user);
-    }
-
-    @Override
-    public User unbanUser(Long id) {
-        User user = getUserById(id);
-        user.setStatus(true);
-        return userRepository.save(user);
-    }
 }

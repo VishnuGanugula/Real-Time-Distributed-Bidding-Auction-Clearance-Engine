@@ -62,11 +62,5 @@ public class AuthController
  	
  	   return ResponseEntity.ok(response); // 200
     }
-
-	@PostMapping("/revoke")
-    public ResponseEntity<String> revokeToken(@RequestBody java.util.Map<String, String> body) {
-        String token = body.get("token");
-        service.revokeToken(token);
-        return ResponseEntity.ok("Token revoked successfully");
-    }
+	
 }

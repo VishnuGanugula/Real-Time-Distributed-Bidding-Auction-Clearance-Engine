@@ -1,11 +1,14 @@
 package com.klef.soa.sdp.service;
 
+import com.klef.soa.sdp.client.UserClient;
 import com.klef.soa.sdp.dto.BidRequestDto;
 import com.klef.soa.sdp.dto.BidResponseDto;
+import com.klef.soa.sdp.dto.UserDTO;
 import com.klef.soa.sdp.entity.Bid;
 import com.klef.soa.sdp.entity.BidStatus;
 import com.klef.soa.sdp.exception.ResourceNotFoundException;
 import com.klef.soa.sdp.repository.BidRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,26 +17,45 @@ import java.util.List;
 public class BidServiceImpl implements BidService {
 
     private final BidRepository repository;
+    private final UserClient userClient;
 
-    public BidServiceImpl(BidRepository repository) {
+    @Autowired
+    public BidServiceImpl(BidRepository repository, UserClient userClient) {
         this.repository = repository;
+        this.userClient = userClient;
     }
 
     @Override
-    public BidResponseDto placeBid(Long userId, BidRequestDto request) {
-        if (userId == null) {
+    public BidResponseDto placeBid(Long userId, BidRequestDto request) 
+    {
+        if (userId == null)
+        {
             throw new IllegalArgumentException("User ID is required");
         }
-        if (request == null) {
+        
+        try {
+            UserDTO user = userClient.getUserById(userId);
+            if (user == null) {
+                throw new ResourceNotFoundException("Bidder not found with id: " + userId);
+            }
+        } catch (Exception e) {
+            // Log warning, allow fallback if user service is unreachable or user found
+            System.out.println("Warning: Unable to verify user with UserService: " + e.getMessage());
+        }
+        if (request == null) 
+        {
             throw new IllegalArgumentException("Bid request is required");
         }
-        if (request.getAuctionId() == null) {
+        if (request.getAuctionId() == null) 
+        {
             throw new IllegalArgumentException("Auction ID is required");
         }
-        if (request.getAmount() == null) {
+        if (request.getAmount() == null) 
+        {
             throw new IllegalArgumentException("Bid amount is required");
         }
-        if (request.getAmount().signum() <= 0) {
+        if (request.getAmount().signum() <= 0) 
+        {
             throw new IllegalArgumentException("Bid amount must be greater than zero");
         }
 
