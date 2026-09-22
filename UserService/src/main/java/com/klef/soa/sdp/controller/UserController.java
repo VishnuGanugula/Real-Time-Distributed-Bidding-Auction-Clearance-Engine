@@ -42,7 +42,7 @@ public class UserController {
         return ResponseEntity.ok(service.getAllUsers());
     }
 
-    @GetMapping("/display/{id}")
+    @GetMapping({"/display/{id}", "/{id}"})
     public ResponseEntity<User> getUserById(@PathVariable Long id) {
         return ResponseEntity.ok(service.getUserById(id));
     }
@@ -56,5 +56,15 @@ public class UserController {
     public ResponseEntity<String> deleteUser(@PathVariable Long id) {
         service.deleteUser(id);
         return ResponseEntity.ok("User deleted successfully");
+    }
+
+    @PutMapping("/{id}/ban")
+    public ResponseEntity<User> banUser(@PathVariable Long id) {
+        return ResponseEntity.ok(service.banUser(id));
+    }
+
+    @PutMapping("/{id}/unban")
+    public ResponseEntity<User> unbanUser(@PathVariable Long id) {
+        return ResponseEntity.ok(service.unbanUser(id));
     }
 }

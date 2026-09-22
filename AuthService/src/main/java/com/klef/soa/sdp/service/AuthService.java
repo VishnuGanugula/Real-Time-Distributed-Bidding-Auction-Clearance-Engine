@@ -19,4 +19,6 @@ public interface AuthService
 	AuthResponse authLogin(LoginRequest request);
 	
 	UserDetails loadUserByUsername(String username);
+	
+	boolean revokeToken(String token);
 }

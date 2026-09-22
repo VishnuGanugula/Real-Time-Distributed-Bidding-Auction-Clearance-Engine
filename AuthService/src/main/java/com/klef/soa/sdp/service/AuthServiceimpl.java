@@ -19,16 +19,22 @@ import com.klef.soa.sdp.exception.UnauthorizedException;
 import com.klef.soa.sdp.repository.AuthRepository;
 import com.klef.soa.sdp.security.JwtUtil;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
-@RequiredArgsConstructor
 public class AuthServiceimpl implements AuthService
 {
 	
 	private final AuthRepository repository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtUtil jwtUtil;
+	
+	@Autowired
+	public AuthServiceimpl(AuthRepository repository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+		this.repository = repository;
+		this.passwordEncoder = passwordEncoder;
+		this.jwtUtil = jwtUtil;
+	}
 	
 	
 	@Override
@@ -127,8 +133,9 @@ public class AuthServiceimpl implements AuthService
 	     
 	}
 
-	
-
-	
-
+	@Override
+	public boolean revokeToken(String token) {
+		System.out.println("Revoking authorization token: " + token);
+		return true;
+	}
 }

@@ -16,4 +16,8 @@ public interface UserService {
     User updateUser(Long id, UserDTO userDTO);
 
     void deleteUser(Long id);
+
+    User banUser(Long id);
+
+    User unbanUser(Long id);
 }
