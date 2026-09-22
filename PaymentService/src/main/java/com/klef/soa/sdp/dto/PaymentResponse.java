@@ -1,19 +1,20 @@
 package com.klef.soa.sdp.dto;
 
-import java.math.BigDecimal;
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Data
-@Builder
-@AllArgsConstructor
 @NoArgsConstructor
-public class PaymentResponse
-{
-	private Long paymentId;
+@AllArgsConstructor
+@Builder
+public class PaymentResponse {
+    private Long paymentId;
+    private Long userId;        // Added
+    private Long auctionId;     // Added
     private BigDecimal amount;
     private String currency;
     private String status;

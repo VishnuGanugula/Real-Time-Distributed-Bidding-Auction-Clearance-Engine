@@ -20,6 +20,12 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id; 
     @Column(nullable = false)
+    private Long userId;
+
+    @Column(nullable = false)
+    private Long auctionId;
+
+    @Column(nullable = false)
     private BigDecimal amount; 
 
     @Column(nullable = false, length = 10)
