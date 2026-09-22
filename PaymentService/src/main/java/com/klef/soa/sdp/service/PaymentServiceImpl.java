@@ -1,5 +1,6 @@
 package com.klef.soa.sdp.service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
@@ -17,9 +18,10 @@ import com.klef.soa.sdp.dto.PaymentRequest;
 import com.klef.soa.sdp.dto.PaymentResponse;
 import com.klef.soa.sdp.entity.PaymentStatus;
 import com.klef.soa.sdp.exception.ResourceNotFoundException;
+import com.klef.soa.sdp.client.BiddingClient;
+import com.klef.soa.sdp.client.UserClient;
 import com.klef.soa.sdp.entity.Payment;
 import com.klef.soa.sdp.repository.PaymentRepository;
-
 
 @Service
 public class PaymentServiceImpl implements PaymentService
@@ -27,6 +29,12 @@ public class PaymentServiceImpl implements PaymentService
 	
 	@Autowired
 	private PaymentRepository repository;
+
+	@Autowired
+	private UserClient userClient;
+
+	@Autowired
+	private BiddingClient biddingClient;
 
     @Override
     @Transactional
@@ -127,6 +135,55 @@ public class PaymentServiceImpl implements PaymentService
                 .stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public PaymentResponse checkout(PaymentRequest request) 
+    {
+        Payment payment = Payment.builder()
+                .amount(request.getAmount())
+                .currency(request.getCurrency() != null ? request.getCurrency() : "USD")
+                .paymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : "MOCK_GATEWAY")
+                .status(PaymentStatus.COMPLETED)
+                .gatewayTransactionId("CHG-" + UUID.randomUUID().toString())
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+
+        Payment savedPayment = repository.save(payment);
+        return mapToResponse(savedPayment);
+    }
+
+    @Override
+    @Transactional
+    public PaymentResponse handleWebhook(java.util.Map<String, String> payload) 
+    {
+        String gatewayTxnId = payload.get("gatewayTransactionId");
+        String statusStr = payload.get("status");
+        if (gatewayTxnId == null) {
+            throw new IllegalArgumentException("gatewayTransactionId is required in webhook payload");
+        }
+        return updatePaymentStatus(gatewayTxnId, statusStr != null ? statusStr : "succeeded");
+    }
+
+    @Override
+    @Transactional
+    public PaymentResponse processWinningBid(Long auctionId, Long userId, Double amount) 
+    {
+        System.out.println("Processing winning bid invoice generation for auctionId=" + auctionId + ", userId=" + userId);
+        Payment payment = Payment.builder()
+                .amount(BigDecimal.valueOf(amount != null ? amount : 0.0))
+                .currency("USD")
+                .paymentMethod("WINNING_BID_INVOICE")
+                .status(PaymentStatus.COMPLETED)
+                .gatewayTransactionId("INV-" + auctionId + "-" + UUID.randomUUID().toString().substring(0, 8))
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+
+        Payment savedPayment = repository.save(payment);
+        return mapToResponse(savedPayment);
     }
 
     private PaymentResponse mapToResponse(Payment payment) 
