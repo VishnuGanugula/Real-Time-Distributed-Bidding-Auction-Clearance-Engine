@@ -6,6 +6,7 @@
 	</section>
 	<section name="MavenProjectImportWizardPage">
 		<list key="rootDirectory">
+			<item value="D:\SOA-SDP-25\Real-Time-Distributed-Bidding-Auction-Clearance-Engine\PaymentService"/>
 			<item value="D:\SOA-SDP-25\Real-Time-Distributed-Bidding-Auction-Clearance-Engine"/>
 			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/EurekaService"/>
 			<item value="/Users/vishnuganugula/KLU/3.1/SOA/SDPWORKSPACE/BiddingService"/>
