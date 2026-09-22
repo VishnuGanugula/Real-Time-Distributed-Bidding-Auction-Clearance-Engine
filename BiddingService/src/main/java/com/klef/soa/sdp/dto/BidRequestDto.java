@@ -12,8 +12,6 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @Builder
 public class BidRequestDto {
-
     private Long auctionId;
-
     private BigDecimal amount;
 }

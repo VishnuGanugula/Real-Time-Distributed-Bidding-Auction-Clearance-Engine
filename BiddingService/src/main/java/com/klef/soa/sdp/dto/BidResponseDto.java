@@ -13,16 +13,10 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class BidResponseDto {
-
     private Long bidId;
-
     private Long auctionId;
-
     private Long bidderId;
-
     private BigDecimal amount;
-
     private String status;
-
     private LocalDateTime timestamp;
 }

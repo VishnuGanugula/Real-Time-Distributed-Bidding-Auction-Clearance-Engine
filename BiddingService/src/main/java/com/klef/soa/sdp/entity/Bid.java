@@ -10,14 +10,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "bids", indexes = {
-        @Index(name = "idx_auction_id", columnList = "auctionId"),
-        @Index(name = "idx_bidder_id", columnList = "bidderId")
-})
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
+@Table(name = "bids")
+@Data // Automatically generates all getters, setters, toString, equals, and hashCode
+@NoArgsConstructor // Generates the empty constructor required by JPA
+@AllArgsConstructor // Generates the constructor with all arguments
+@Builder // Generates the entire Builder pattern automatically
 public class Bid {
 
     @Id
