@@ -1,4 +1,4 @@
-package com.klef.soa.sdp.service.impl;
+package com.klef.soa.sdp.service;
 
 import java.util.List;
 

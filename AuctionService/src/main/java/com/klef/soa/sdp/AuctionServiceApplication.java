@@ -7,5 +7,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class AuctionServiceApplication {
     public static void main(String[] args) {
         SpringApplication.run(AuctionServiceApplication.class, args);
+        System.out.println("Auction Service is Running...");
     }
 }
