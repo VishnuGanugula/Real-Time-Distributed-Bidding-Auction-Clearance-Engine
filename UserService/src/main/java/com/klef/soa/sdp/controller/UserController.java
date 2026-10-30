@@ -15,9 +15,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.klef.soa.sdp.dto.AuthResponse;
+import com.klef.soa.sdp.dto.LoginRequest;
 import com.klef.soa.sdp.dto.UserDTO;
 import com.klef.soa.sdp.entity.User;
 import com.klef.soa.sdp.service.UserService;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/users")
@@ -33,7 +37,7 @@ public class UserController {
     }
 
     @PostMapping("/add")
-    public ResponseEntity<User> saveUser(@RequestBody UserDTO userDTO) {
+    public ResponseEntity<User> saveUser(@Valid @RequestBody UserDTO userDTO) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createUser(userDTO));
     }
 
@@ -56,5 +60,10 @@ public class UserController {
     public ResponseEntity<String> deleteUser(@PathVariable Long id) {
         service.deleteUser(id);
         return ResponseEntity.ok("User deleted successfully");
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok(service.login(request));
     }
 }
