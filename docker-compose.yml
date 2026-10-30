@@ -6,10 +6,16 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: docker
       POSTGRES_DB: auctionuserdb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d auctionuserdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     networks:
       - springboot-postgres-net
 
@@ -32,8 +38,10 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: authservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
@@ -42,14 +50,16 @@ services:
     image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-userservice:latest
     container_name: docker-userservice
     ports:
-      - "9000:9000"
+      - "9010:9000"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/auctionuserdb
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: userservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
@@ -64,8 +74,10 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: auctionservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
@@ -80,8 +92,10 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: biddingservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
@@ -96,8 +110,10 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: paymentservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
