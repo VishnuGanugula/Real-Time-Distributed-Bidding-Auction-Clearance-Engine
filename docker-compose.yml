@@ -35,6 +35,8 @@ services:
       - "8084:8084"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/authdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: authservice
     depends_on:
@@ -53,6 +55,8 @@ services:
       - "9010:9000"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/auctionuserdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: userservice
     depends_on:
@@ -71,6 +75,8 @@ services:
       - "8085:8085"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/auctiondb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: auctionservice
     depends_on:
@@ -89,6 +95,8 @@ services:
       - "9007:9007"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/auctionbiddingdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: biddingservice
     depends_on:
@@ -107,6 +115,8 @@ services:
       - "9001:9001"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/paymentdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: paymentservice
     depends_on:
@@ -126,9 +136,6 @@ services:
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: apigateway
-      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_1_URI: http://userservice:9000
-      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_3_URI: http://biddingservice:9007
-      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_4_URI: http://paymentservice:9001
     depends_on:
       - eurekaserver
       - authservice
