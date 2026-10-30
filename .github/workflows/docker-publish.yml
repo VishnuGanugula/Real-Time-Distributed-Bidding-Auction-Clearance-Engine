@@ -1,0 +1,61 @@
+name: Build and publish Docker images
+
+on:
+  push:
+    branches:
+      - Arun-Service
+    paths:
+      - "**/Dockerfile"
+      - "**/pom.xml"
+      - "**/src/**"
+      - ".github/workflows/docker-publish.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: EurekaService
+            image: docker-eurekaserver
+          - service: AuthService
+            image: docker-authservice
+          - service: AuctionService
+            image: docker-auctionservice
+          - service: BiddingService
+            image: docker-biddingservice
+          - service: PaymentService
+            image: docker-paymentservice
+          - service: UserService
+            image: docker-userservice
+          - service: APIGateway
+            image: docker-apigateway
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./${{ matrix.service }}
+          file: ./${{ matrix.service }}/Dockerfile
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}:latest
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
