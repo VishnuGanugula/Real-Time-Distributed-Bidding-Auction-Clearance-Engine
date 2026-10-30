@@ -14,7 +14,7 @@ services:
       - springboot-postgres-net
 
   eurekaserver:
-    image: arunkumar118/docker-eurekaserver:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-eurekaserver:latest
     container_name: docker-eurekaserver
     ports:
       - "8761:8761"
@@ -23,7 +23,7 @@ services:
       - springboot-postgres-net
 
   authservice:
-    image: arunkumar118/docker-authservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-authservice:latest
     container_name: docker-authservice
     ports:
       - "8084:8084"
@@ -39,7 +39,7 @@ services:
       - springboot-postgres-net
 
   userservice:
-    image: arunkumar118/docker-userservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-userservice:latest
     container_name: docker-userservice
     ports:
       - "9000:9000"
@@ -55,7 +55,7 @@ services:
       - springboot-postgres-net
 
   auctionservice:
-    image: arunkumar118/docker-auctionservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-auctionservice:latest
     container_name: docker-auctionservice
     ports:
       - "8085:8085"
@@ -71,7 +71,7 @@ services:
       - springboot-postgres-net
 
   biddingservice:
-    image: arunkumar118/docker-biddingservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-biddingservice:latest
     container_name: docker-biddingservice
     ports:
       - "9007:9007"
@@ -87,7 +87,7 @@ services:
       - springboot-postgres-net
 
   paymentservice:
-    image: arunkumar118/docker-paymentservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-paymentservice:latest
     container_name: docker-paymentservice
     ports:
       - "9001:9001"
@@ -103,7 +103,7 @@ services:
       - springboot-postgres-net
 
   apigateway:
-    image: arunkumar118/docker-apigateway:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-apigateway:latest
     container_name: docker-apigateway
     ports:
       - "8080:8080"
