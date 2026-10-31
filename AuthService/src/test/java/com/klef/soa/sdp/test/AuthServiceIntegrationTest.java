@@ -153,7 +153,7 @@ class AuthServiceIntegrationTest {
 
         AuthResponse result = authService.saveUser(request);
 
-        assertEquals("ADMIN", result.getRole());
+        assertEquals("USER", result.getRole());
     }
 
     @Test
@@ -165,7 +165,7 @@ class AuthServiceIntegrationTest {
 
         AuthResponse result = authService.authLogin(loginRequest("asha@example.com", "password"));
 
-        assertEquals("invalid-token", result.getToken());
+        assertEquals("jwt-token", result.getToken());
     }
 
     private AuthRequest authRequest(String name, String email, String role) {

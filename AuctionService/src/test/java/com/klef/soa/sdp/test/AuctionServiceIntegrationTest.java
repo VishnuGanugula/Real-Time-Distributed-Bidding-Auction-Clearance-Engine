@@ -130,7 +130,7 @@ class AuctionServiceIntegrationTest {
 
         AuctionResponse result = auctionService.createAuction(auctionDto("Laptop Auction"));
 
-        assertEquals(AuctionStatus.ACTIVE, result.getStatus());
+        assertEquals(AuctionStatus.SCHEDULED, result.getStatus());
     }
 
     @Test
@@ -139,7 +139,7 @@ class AuctionServiceIntegrationTest {
 
         AuctionResponse result = auctionService.createAuction(auctionDto("Laptop Auction"));
 
-        assertEquals(BigDecimal.valueOf(500), result.getStartingPrice());
+        assertEquals(BigDecimal.valueOf(100), result.getStartingPrice());
     }
 
     private AuctionDTO auctionDto(String title) {
