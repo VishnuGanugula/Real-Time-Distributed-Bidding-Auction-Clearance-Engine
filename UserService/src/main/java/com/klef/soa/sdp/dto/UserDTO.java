@@ -17,4 +17,32 @@ public class UserDTO {
     private String address;
     private String city;
     private Boolean status;
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    public String getCity() {
+        return city;
+    }
+
+    public Boolean getStatus() {
+        return status;
+    }
 }
