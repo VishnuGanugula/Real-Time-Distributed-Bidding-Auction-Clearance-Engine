@@ -11,9 +11,9 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -102,7 +102,7 @@ public class AuctionController {
 
     @PreAuthorize("hasAnyRole('ADMIN', 'INTERNAL')")
     @Operation(summary = "Mark auction paid", description = "Mark a closed auction as paid after payment succeeds.")
-    @PatchMapping("/{id}/mark-paid")
+    @PutMapping("/{id}/mark-paid")
     public ResponseEntity<AuctionResponse> markAuctionPaid(@PathVariable Long id) {
         return ResponseEntity.ok(service.markAuctionPaid(id));
     }

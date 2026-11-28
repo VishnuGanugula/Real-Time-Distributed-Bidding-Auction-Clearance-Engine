@@ -15,6 +15,8 @@ public interface PaymentService {
 
     PaymentResponse updatePaymentStatus(String gatewayTransactionId, PaymentStatus status, BigDecimal webhookAmount);
 
+    PaymentResponse completePayment(String gatewayTransactionId);
+
     PaymentResponse refundPayment(Long paymentId);
 
     List<PaymentResponse> getStuckPendingPayments();

@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
@@ -26,7 +25,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.klef.soa.sdp.configuration.SecurityConfig;
 import com.klef.soa.sdp.controller.PaymentController;
 import com.klef.soa.sdp.dto.PaymentResponse;
-import com.klef.soa.sdp.entity.PaymentStatus;
 import com.klef.soa.sdp.security.JwtFilter;
 import com.klef.soa.sdp.security.JwtUtil;
 import com.klef.soa.sdp.service.PaymentService;
@@ -78,31 +76,24 @@ class PaymentControllerSecurityTest {
     }
 
     @Test
-    void statusWebhookRequiresValidSecretOrAdminAndUsesEnum() throws Exception {
-        mockMvc.perform(patch("/payments/TXN-123/status")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"COMPLETED\",\"amount\":150.00}"))
+    void statusWebhookRequiresAuthenticationAndUsesTransactionIdOnly() throws Exception {
+        mockMvc.perform(patch("/payments/TXN-123/status"))
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(patch("/payments/TXN-123/status")
-                        .header("X-Webhook-Secret", "wrong-secret")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"COMPLETED\",\"amount\":150.00}"))
+                        .header("X-Webhook-Secret", "wrong-secret"))
                 .andExpect(status().isUnauthorized());
 
-        mockMvc.perform(patch("/payments/TXN-123/status")
-                        .header("X-Webhook-Secret", "test-secret")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"NOT_A_STATUS\"}"))
-                .andExpect(status().isBadRequest());
-
-        when(paymentService.updatePaymentStatus(eq("TXN-123"), eq(PaymentStatus.COMPLETED), eq(new BigDecimal("150.00"))))
+        when(paymentService.completePayment("TXN-123"))
                 .thenReturn(PaymentResponse.builder().status("COMPLETED").build());
 
         mockMvc.perform(patch("/payments/TXN-123/status")
-                        .header("X-Webhook-Secret", "test-secret")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"COMPLETED\",\"amount\":150.00}"))
+                        .header("X-Webhook-Secret", "test-secret"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(patch("/payments/TXN-123/status")
+                        .header(HttpHeaders.AUTHORIZATION,
+                                "Bearer " + buildJwt(1L, "ADMIN", "access")))
                 .andExpect(status().isOk());
     }
 

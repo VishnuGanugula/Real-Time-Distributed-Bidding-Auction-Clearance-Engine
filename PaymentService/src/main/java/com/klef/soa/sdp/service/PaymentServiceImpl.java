@@ -12,6 +12,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import feign.FeignException;
+import lombok.extern.slf4j.Slf4j;
+
 import com.klef.soa.sdp.client.AuctionClient;
 import com.klef.soa.sdp.client.BiddingClient;
 import com.klef.soa.sdp.client.UserClient;
@@ -30,6 +33,7 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class PaymentServiceImpl implements PaymentService {
 
     private static final String DEFAULT_CURRENCY = "INR";
@@ -145,14 +149,22 @@ public class PaymentServiceImpl implements PaymentService {
             if (webhookAmount == null || payment.getAmount().compareTo(webhookAmount) != 0) {
                 throw new IllegalArgumentException("Webhook amount does not match expected payment amount");
             }
-            if (payment.getStatus() == PaymentStatus.COMPLETED) {
-                return mapToResponse(payment);
+            if (payment.getStatus() != PaymentStatus.COMPLETED) {
+                payment.setStatus(PaymentStatus.COMPLETED);
+                payment.setUpdatedAt(LocalDateTime.now());
+                payment = repository.save(payment);
             }
-            payment.setStatus(PaymentStatus.COMPLETED);
-            payment.setUpdatedAt(LocalDateTime.now());
-            Payment saved = repository.save(payment);
-            auctionClient.markAuctionPaid(payment.getAuctionId(), internalServiceSecret);
-            return mapToResponse(saved);
+            // Payment completion is authoritative. A failure to update the auction's
+            // display state must not turn a successful payment into an HTTP 500 or
+            // roll back the completed payment record.
+            try {
+                auctionClient.markAuctionPaid(payment.getAuctionId(), internalServiceSecret);
+            } catch (FeignException ex) {
+                // The auction can be reconciled separately; return the completed payment.
+                log.warn("Payment {} completed, but auction {} could not be marked PAID: {}",
+                        payment.getGatewayTransactionId(), payment.getAuctionId(), ex.getMessage());
+            }
+            return mapToResponse(payment);
         }
 
         if (webhookAmount != null && payment.getAmount().compareTo(webhookAmount) != 0) {
@@ -161,6 +173,15 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setStatus(PaymentStatus.FAILED);
         payment.setUpdatedAt(LocalDateTime.now());
         return mapToResponse(repository.save(payment));
+    }
+
+    @Override
+    @Transactional
+    public PaymentResponse completePayment(String gatewayTransactionId) {
+        Payment payment = repository.findByGatewayTransactionId(gatewayTransactionId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Payment not found with gateway transaction id : " + gatewayTransactionId));
+        return updatePaymentStatus(gatewayTransactionId, PaymentStatus.COMPLETED, payment.getAmount());
     }
 
     @Override
@@ -201,7 +222,7 @@ public class PaymentServiceImpl implements PaymentService {
     }
 
     private PaymentResponse mapToResponse(Payment payment) {
-        return PaymentResponse.builder()
+        PaymentResponse response = PaymentResponse.builder()
                 .paymentId(payment.getId())
                 .userId(payment.getUserId())
                 .auctionId(payment.getAuctionId())
@@ -210,5 +231,12 @@ public class PaymentServiceImpl implements PaymentService {
                 .status(payment.getStatus().name())
                 .gatewayTransactionId(payment.getGatewayTransactionId())
                 .build();
+        response.setMessage(switch (payment.getStatus()) {
+            case COMPLETED -> "Transaction completed";
+            case FAILED -> "Transaction failed";
+            case PENDING -> "Transaction is pending";
+            case REFUNDED -> "Transaction refunded";
+        });
+        return response;
     }
 }

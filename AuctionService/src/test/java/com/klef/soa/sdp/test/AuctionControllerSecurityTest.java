@@ -5,6 +5,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
@@ -76,14 +77,14 @@ class AuctionControllerSecurityTest {
 
     @Test
     void markPaidRequiresInternalSecretOrAdminAndForbidsRegularUser() throws Exception {
-        mockMvc.perform(patch("/auctions/1/mark-paid")
+        mockMvc.perform(put("/auctions/1/mark-paid")
                         .header("Authorization", bearerToken(10L, "USER")))
                 .andExpect(status().isForbidden());
 
         when(auctionService.markAuctionPaid(1L))
                 .thenReturn(AuctionResponse.builder().id(1L).status(AuctionStatus.PAID).build());
 
-        mockMvc.perform(patch("/auctions/1/mark-paid")
+        mockMvc.perform(put("/auctions/1/mark-paid")
                         .header("X-Internal-Secret", "test-internal-secret"))
                 .andExpect(status().isOk());
     }

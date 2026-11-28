@@ -84,7 +84,8 @@ public class JwtFilter extends OncePerRequestFilter {
 
     private boolean isStatusWebhookPath(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return "PATCH".equalsIgnoreCase(request.getMethod())
+        return ("PATCH".equalsIgnoreCase(request.getMethod())
+                || "PUT".equalsIgnoreCase(request.getMethod()))
                 && path.matches("^/payments/[^/]+/status$");
     }
 

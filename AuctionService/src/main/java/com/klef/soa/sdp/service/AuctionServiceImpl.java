@@ -147,9 +147,20 @@ public class AuctionServiceImpl implements AuctionService {
             throw new IllegalStateException("Only CLOSED auctions can be marked as PAID; current status: "
                     + auction.getStatus());
         }
+        LocalDateTime now = LocalDateTime.now();
+        int updated = auctionRepository.markPaid(
+                id, AuctionStatus.CLOSED, AuctionStatus.PAID, now);
+        if (updated == 0) {
+            Auction currentAuction = findAuctionOrThrow(id);
+            if (currentAuction.getStatus() == AuctionStatus.PAID) {
+                return mapToResponse(currentAuction);
+            }
+            throw new IllegalStateException("Only CLOSED auctions can be marked as PAID; current status: "
+                    + currentAuction.getStatus());
+        }
         auction.setStatus(AuctionStatus.PAID);
-        auction.setUpdatedAt(LocalDateTime.now());
-        return mapToResponse(auctionRepository.save(auction));
+        auction.setUpdatedAt(now);
+        return mapToResponse(auction);
     }
 
     private Auction resolveWinnerAndClose(Auction auction) {

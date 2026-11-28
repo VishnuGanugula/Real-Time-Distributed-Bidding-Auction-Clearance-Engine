@@ -19,4 +19,5 @@ public class PaymentResponse {
     private String currency;
     private String status;
     private String gatewayTransactionId;
+    private String message;
 }

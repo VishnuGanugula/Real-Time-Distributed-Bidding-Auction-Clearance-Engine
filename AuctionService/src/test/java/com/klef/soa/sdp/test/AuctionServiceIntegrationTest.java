@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -218,11 +219,15 @@ class AuctionServiceIntegrationTest {
         Auction existingAuction = auction(1L, "Laptop Auction");
         existingAuction.setStatus(AuctionStatus.CLOSED);
         when(auctionRepository.findById(1L)).thenReturn(Optional.of(existingAuction));
-        when(auctionRepository.save(existingAuction)).thenReturn(existingAuction);
+        when(auctionRepository.markPaid(
+                eq(1L), eq(AuctionStatus.CLOSED), eq(AuctionStatus.PAID), any(LocalDateTime.class)))
+                .thenReturn(1);
 
         AuctionResponse result = auctionService.markAuctionPaid(1L);
 
         assertEquals(AuctionStatus.PAID, result.getStatus());
+        verify(auctionRepository).markPaid(
+                eq(1L), eq(AuctionStatus.CLOSED), eq(AuctionStatus.PAID), any(LocalDateTime.class));
     }
 
     @Test

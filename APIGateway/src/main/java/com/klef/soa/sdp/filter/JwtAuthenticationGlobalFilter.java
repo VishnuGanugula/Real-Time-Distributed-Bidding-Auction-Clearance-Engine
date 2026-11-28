@@ -112,7 +112,8 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
             return true;
         }
         // Payment gateway webhooks authenticate via X-Webhook-Secret in PaymentService.
-        return HttpMethod.PATCH.equals(method) && path.matches("^/payments/[^/]+/status$");
+        return (HttpMethod.PATCH.equals(method) || HttpMethod.PUT.equals(method))
+                && path.matches("^/payments/[^/]+/status$");
     }
 
     private Claims parseAndValidateClaims(String token) {
