@@ -8,6 +8,7 @@ on:
       - "**/Dockerfile"
       - "**/pom.xml"
       - "**/src/**"
+      - "docker-compose.yml"
       - ".github/workflows/docker-publish.yml"
   workflow_dispatch:
 
@@ -49,6 +50,12 @@ jobs:
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Verify build context
+        shell: bash
+        run: |
+          test -f "${{ matrix.service }}/Dockerfile"
+          test -f "${{ matrix.service }}/pom.xml"
 
       - name: Build and push image
         uses: docker/build-push-action@v6
