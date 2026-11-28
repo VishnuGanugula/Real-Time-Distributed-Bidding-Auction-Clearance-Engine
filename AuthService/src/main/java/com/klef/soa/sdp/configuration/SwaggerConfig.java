@@ -9,6 +9,7 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.servers.Server;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 
@@ -29,12 +30,13 @@ public class SwaggerConfig
                 .addList("bearerAuth");
 
         return new OpenAPI()
+                .servers(List.of(new Server().url("/")))
                 .components(new Components().addSecuritySchemes("bearerAuth", securityScheme))
                 .security(List.of(securityRequirement))
                 .info(new Info()
-                        .title("User Service API")
+                        .title("Auth Service API")
                         .version("1.0")
-                        .description("REST API Documentation")
+                        .description("REST API for user authentication and authorization")
                         .contact(new Contact()
                                 .name("Arun")
                                 .email("arun@gmail.com")));

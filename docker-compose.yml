@@ -136,6 +136,12 @@ services:
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: apigateway
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_1_URI: http://userservice:9000
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_3_URI: http://biddingservice:9007
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_4_URI: http://paymentservice:9001
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_6_URI: http://userservice:9000
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_8_URI: http://biddingservice:9007
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_9_URI: http://paymentservice:9001
     depends_on:
       - eurekaserver
       - authservice
