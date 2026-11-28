@@ -42,6 +42,12 @@ public class Auction {
     @Column(nullable = false, length = 20)
     private AuctionStatus status;
 
+    @Column
+    private Long winnerId;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal winningAmount;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -113,6 +119,22 @@ public class Auction {
 
     public void setStatus(AuctionStatus status) {
         this.status = status;
+    }
+
+    public Long getWinnerId() {
+        return winnerId;
+    }
+
+    public void setWinnerId(Long winnerId) {
+        this.winnerId = winnerId;
+    }
+
+    public BigDecimal getWinningAmount() {
+        return winningAmount;
+    }
+
+    public void setWinningAmount(BigDecimal winningAmount) {
+        this.winningAmount = winningAmount;
     }
 
     public LocalDateTime getCreatedAt() {

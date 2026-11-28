@@ -5,45 +5,63 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.klef.soa.sdp.dto.UserDTO;
+import com.klef.soa.sdp.dto.UserResponseDTO;
 import com.klef.soa.sdp.entity.User;
 import com.klef.soa.sdp.exception.ResourceNotFoundException;
 import com.klef.soa.sdp.repository.UserRepository;
-import com.klef.soa.sdp.service.UserService;
+
+import lombok.RequiredArgsConstructor;
 
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
 
-    public UserServiceImpl(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
-
     @Override
-    public User createUser(UserDTO userDTO) {
+    public UserResponseDTO createUser(UserDTO userDTO) {
         User user = new User();
         copyEditableFields(userDTO, user);
-        return userRepository.save(user);
+        user.setStatus(userDTO.getStatus() != null ? userDTO.getStatus() : Boolean.TRUE);
+        return mapToResponse(userRepository.save(user));
     }
 
     @Override
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
+    public List<UserResponseDTO> getAllUsers() {
+        return userRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
     @Override
-    public User getUserById(Long id) {
+    public UserResponseDTO getUserById(Long id) {
+        return mapToResponse(findUserOrThrow(id));
+    }
+
+    @Override
+    public UserResponseDTO updateUser(Long id, UserDTO userDTO) {
+        User existingUser = findUserOrThrow(id);
+        copyEditableFields(userDTO, existingUser);
+        return mapToResponse(userRepository.save(existingUser));
+    }
+
+    @Override
+    public UserResponseDTO updateUserStatus(Long id, Boolean status) {
+        User existingUser = findUserOrThrow(id);
+        existingUser.setStatus(status);
+        return mapToResponse(userRepository.save(existingUser));
+    }
+
+    @Override
+    public void deleteUser(Long id) {
+        findUserOrThrow(id);
+        userRepository.deleteById(id);
+    }
+
+    private User findUserOrThrow(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
-    }
-
-    @Override
-    public User updateUser(Long id, UserDTO userDTO) {
-        User existingUser = getUserById(id);
-
-        copyEditableFields(userDTO, existingUser);
-
-        return userRepository.save(existingUser);
     }
 
     private void copyEditableFields(UserDTO userDTO, User user) {
@@ -52,12 +70,19 @@ public class UserServiceImpl implements UserService {
         user.setPhone(userDTO.getPhone());
         user.setAddress(userDTO.getAddress());
         user.setCity(userDTO.getCity());
-        user.setStatus(userDTO.getStatus());
     }
 
-    @Override
-    public void deleteUser(Long id) {
-        getUserById(id);
-        userRepository.deleteById(id);
+    private UserResponseDTO mapToResponse(User user) {
+        return UserResponseDTO.builder()
+                .id(user.getId())
+                .fullName(user.getFullName())
+                .email(user.getEmail())
+                .phone(user.getPhone())
+                .address(user.getAddress())
+                .city(user.getCity())
+                .status(user.getStatus())
+                .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
+                .build();
     }
 }

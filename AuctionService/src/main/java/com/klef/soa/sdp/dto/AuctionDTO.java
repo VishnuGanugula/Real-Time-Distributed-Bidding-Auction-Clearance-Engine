@@ -26,7 +26,6 @@ public class AuctionDTO {
 
     private String description;
 
-    @NotNull(message = "Seller ID is required")
     private Long sellerId;
 
     @NotNull(message = "Starting price is required")

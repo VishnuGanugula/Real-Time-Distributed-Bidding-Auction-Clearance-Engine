@@ -1,6 +1,7 @@
 package com.klef.soa.sdp.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,7 +13,6 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.klef.soa.sdp.dto.UserDTO;
+import com.klef.soa.sdp.dto.UserResponseDTO;
 import com.klef.soa.sdp.entity.User;
 import com.klef.soa.sdp.exception.ResourceNotFoundException;
 import com.klef.soa.sdp.repository.UserRepository;
@@ -35,14 +36,16 @@ class UserServiceIntegrationTest {
     private UserServiceImpl userService;
 
     @Test
-    void testCreateUser() {
+    void testCreateUserReturnsResponseDto() {
         UserDTO userDTO = userDto("Asha", "asha@example.com");
         User savedUser = user("Asha", "asha@example.com");
+        savedUser.setId(1L);
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
 
-        User result = userService.createUser(userDTO);
+        UserResponseDTO result = userService.createUser(userDTO);
 
         assertNotNull(result);
+        assertEquals(1L, result.getId());
         assertEquals("Asha", result.getFullName());
         assertEquals("asha@example.com", result.getEmail());
         verify(userRepository).save(any(User.class));
@@ -53,7 +56,7 @@ class UserServiceIntegrationTest {
         List<User> users = List.of(user("Asha", "asha@example.com"));
         when(userRepository.findAll()).thenReturn(users);
 
-        List<User> result = userService.getAllUsers();
+        List<UserResponseDTO> result = userService.getAllUsers();
 
         assertEquals(1, result.size());
         assertEquals("asha@example.com", result.get(0).getEmail());
@@ -66,7 +69,7 @@ class UserServiceIntegrationTest {
         existingUser.setId(1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
 
-        User result = userService.getUserById(1L);
+        UserResponseDTO result = userService.getUserById(1L);
 
         assertEquals(1L, result.getId());
         assertEquals("Asha", result.getFullName());
@@ -90,10 +93,24 @@ class UserServiceIntegrationTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
         when(userRepository.save(existingUser)).thenReturn(existingUser);
 
-        User result = userService.updateUser(1L, updateDTO);
+        UserResponseDTO result = userService.updateUser(1L, updateDTO);
 
         assertEquals("New Name", result.getFullName());
         assertEquals("new@example.com", result.getEmail());
+        verify(userRepository).save(existingUser);
+    }
+
+    @Test
+    void testUpdateUserStatusSuspendsUser() {
+        User existingUser = user("Asha", "asha@example.com");
+        existingUser.setId(1L);
+        existingUser.setStatus(true);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
+        when(userRepository.save(existingUser)).thenReturn(existingUser);
+
+        UserResponseDTO result = userService.updateUserStatus(1L, false);
+
+        assertFalse(result.getStatus());
         verify(userRepository).save(existingUser);
     }
 
@@ -129,24 +146,12 @@ class UserServiceIntegrationTest {
                 .build();
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        User result = userService.createUser(userDTO);
+        UserResponseDTO result = userService.createUser(userDTO);
 
         assertEquals("9876543210", result.getPhone());
         assertEquals("Main Street", result.getAddress());
         assertEquals("Vijayawada", result.getCity());
         assertEquals(true, result.getStatus());
-    }
-
-    @Test
-    @Disabled("Complex validation case is intentionally left for a later enhancement")
-    void testCreateUserWithDuplicateEmail() {
-        // Duplicate-email validation is not implemented by the current service.
-    }
-
-    @Test
-    @Disabled("Complex validation case is intentionally left for a later enhancement")
-    void testCreateUserWithMissingRequiredFields() {
-        // Required-field validation is currently delegated to the database schema.
     }
 
     private UserDTO userDto(String fullName, String email) {

@@ -1,22 +1,19 @@
 package com.klef.soa.sdp.service;
 
+import org.springframework.security.core.userdetails.UserDetails;
+
 import com.klef.soa.sdp.dto.AuthRequest;
 import com.klef.soa.sdp.dto.AuthResponse;
 import com.klef.soa.sdp.dto.LoginRequest;
+import com.klef.soa.sdp.dto.RefreshTokenRequest;
 
-import java.util.List;
+public interface AuthService {
 
-import org.springframework.security.core.userdetails.UserDetails;
+    AuthResponse register(AuthRequest request);
 
-public interface AuthService 
-{
-	AuthResponse saveUser(AuthRequest request);
-	
-	List<AuthResponse> getAllUsers();
-	
-	AuthResponse getUserById(Long id);
-	
-	AuthResponse authLogin(LoginRequest request);
-	
-	UserDetails loadUserByUsername(String username);
+    AuthResponse authLogin(LoginRequest request);
+
+    AuthResponse refreshToken(RefreshTokenRequest request);
+
+    UserDetails loadUserByUsername(String username);
 }

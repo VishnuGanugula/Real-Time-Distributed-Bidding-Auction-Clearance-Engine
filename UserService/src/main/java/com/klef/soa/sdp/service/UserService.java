@@ -3,17 +3,19 @@ package com.klef.soa.sdp.service;
 import java.util.List;
 
 import com.klef.soa.sdp.dto.UserDTO;
-import com.klef.soa.sdp.entity.User;
+import com.klef.soa.sdp.dto.UserResponseDTO;
 
 public interface UserService {
 
-    User createUser(UserDTO userDTO);
+    UserResponseDTO createUser(UserDTO userDTO);
 
-    List<User> getAllUsers();
+    List<UserResponseDTO> getAllUsers();
 
-    User getUserById(Long id);
+    UserResponseDTO getUserById(Long id);
 
-    User updateUser(Long id, UserDTO userDTO);
+    UserResponseDTO updateUser(Long id, UserDTO userDTO);
+
+    UserResponseDTO updateUserStatus(Long id, Boolean status);
 
     void deleteUser(Long id);
 }

@@ -2,155 +2,190 @@ package com.klef.soa.sdp.service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-
-import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
-
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.klef.soa.sdp.dto.PaymentRequest;
-import com.klef.soa.sdp.dto.PaymentResponse;
-import com.klef.soa.sdp.dto.BidDTO;
-import com.klef.soa.sdp.dto.UserDTO;
+import com.klef.soa.sdp.client.AuctionClient;
 import com.klef.soa.sdp.client.BiddingClient;
 import com.klef.soa.sdp.client.UserClient;
+import com.klef.soa.sdp.dto.AuctionDTO;
+import com.klef.soa.sdp.dto.BidDTO;
+import com.klef.soa.sdp.dto.PaymentRequest;
+import com.klef.soa.sdp.dto.PaymentResponse;
+import com.klef.soa.sdp.dto.UserDTO;
+import com.klef.soa.sdp.entity.Payment;
 import com.klef.soa.sdp.entity.PaymentStatus;
 import com.klef.soa.sdp.exception.ResourceNotFoundException;
-import com.klef.soa.sdp.entity.Payment;
 import com.klef.soa.sdp.repository.PaymentRepository;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import lombok.RequiredArgsConstructor;
 
 @Service
-public class PaymentServiceImpl implements PaymentService
-{
-	@Autowired
-    private PaymentRepository repository;
+@RequiredArgsConstructor
+public class PaymentServiceImpl implements PaymentService {
 
-    @Autowired
-    private UserClient userClient;
+    private static final String DEFAULT_CURRENCY = "INR";
+    private static final String DEFAULT_PAYMENT_METHOD = "ONLINE";
 
-    @Autowired
-    private BiddingClient biddingClient;
-    
+    private final PaymentRepository repository;
+    private final UserClient userClient;
+    private final BiddingClient biddingClient;
+    private final AuctionClient auctionClient;
+
+    @Value("${internal.service.secret:}")
+    private String internalServiceSecret;
+
     @Override
     @Transactional
-    public PaymentResponse createPayment(PaymentRequest request) 
-    {
-        // 1. Check if the User is present and active (Service-to-Service call)
-        UserDTO user = userClient.getUserById(request.getUserId());
-        if (user == null || !user.getStatus()) {
+    public PaymentResponse createPayment(PaymentRequest request, Long currentUserId, boolean isAdmin) {
+        Long auctionId = request.getAuctionId();
+
+        // 1. Prevent duplicate active payments for the same auction.
+        if (repository.existsByAuctionIdAndStatusIn(
+                auctionId, List.of(PaymentStatus.PENDING, PaymentStatus.COMPLETED))) {
+            throw new IllegalStateException("Payment already initiated or completed for auction: " + auctionId);
+        }
+
+        // 2. Verify auction exists and is CLOSED (never ACTIVE, SCHEDULED, CANCELLED, or PAID).
+        AuctionDTO auction = auctionClient.getAuctionById(auctionId);
+        if (auction == null || !"CLOSED".equalsIgnoreCase(auction.getStatus())) {
+            throw new IllegalStateException("Auction is not closed for payment");
+        }
+
+        // 3. Read winner & winning amount from Auction snapshot, falling back to BiddingService.
+        Long winnerId = auction.getWinnerId();
+        BigDecimal winningAmount = auction.getWinningAmount();
+        if (winnerId == null || winningAmount == null) {
+            BidDTO winningBid = biddingClient.getHighestBid(auctionId);
+            if (winningBid == null || winningBid.getBidderId() == null || winningBid.getAmount() == null) {
+                throw new IllegalStateException("No winning bid found for auction: " + auctionId);
+            }
+            winnerId = winningBid.getBidderId();
+            winningAmount = winningBid.getAmount();
+        }
+
+        // 4. Verify the caller is the winning bidder (or an ADMIN).
+        if (!isAdmin && (currentUserId == null || !winnerId.equals(currentUserId))) {
+            throw new AccessDeniedException("Only the winning bidder can pay for this auction");
+        }
+
+        // 5. Verify the winning bidder is active in UserService.
+        UserDTO user = userClient.getUserById(winnerId);
+        if (user == null || !Boolean.TRUE.equals(user.getStatus())) {
             throw new IllegalStateException("Cannot process payment. User is invalid or inactive.");
         }
 
-        // 2. Check if the Bid is valid and belongs to this user (Service-to-Service call)
-        BidDTO winningBid = biddingClient.getHighestBid(request.getAuctionId());
-        if (winningBid == null || !winningBid.getBidderId().equals(request.getUserId())) {
-            throw new IllegalStateException("Cannot process payment. User is not the winning bidder.");
-        }
-        
-        // 3. Prevent Underpayment Fraud
-        if (request.getAmount().compareTo(BigDecimal.valueOf(winningBid.getAmount())) < 0) {
-            throw new IllegalArgumentException("Payment amount is less than the winning bid amount.");
-        }
+        // 6. Lock userId and amount strictly from server-side services.
+        LocalDateTime now = LocalDateTime.now();
+        String currency = (request.getCurrency() == null || request.getCurrency().isBlank())
+                ? DEFAULT_CURRENCY
+                : request.getCurrency().trim().toUpperCase();
+        String paymentMethod = (request.getPaymentMethod() == null || request.getPaymentMethod().isBlank())
+                ? DEFAULT_PAYMENT_METHOD
+                : request.getPaymentMethod().trim();
 
-        // 4. Create Payment Record (now including userId and auctionId)
         Payment payment = Payment.builder()
-                .userId(request.getUserId())       // Added this
-                .auctionId(request.getAuctionId()) // Added this
-                .amount(request.getAmount())
-                .currency(request.getCurrency())
-                .paymentMethod(request.getPaymentMethod())
+                .userId(winnerId)
+                .auctionId(auctionId)
+                .amount(winningAmount)
+                .currency(currency)
+                .paymentMethod(paymentMethod)
                 .status(PaymentStatus.PENDING)
-                .gatewayTransactionId("TXN-" + UUID.randomUUID().toString()) 
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
+                .gatewayTransactionId("TXN-" + UUID.randomUUID())
+                .createdAt(now)
+                .updatedAt(now)
                 .build();
 
-        Payment savedPayment = repository.save(payment);
-
-        return mapToResponse(savedPayment);
+        try {
+            return mapToResponse(repository.save(payment));
+        } catch (DataIntegrityViolationException ex) {
+            throw new IllegalStateException("Payment already initiated or completed for auction: " + auctionId, ex);
+        }
     }
 
     @Override
-    public PaymentResponse getPaymentById(Long id) 
-    {
-        Payment payment = repository.findById(id)
-                .orElseThrow(() -> 
-                        new ResourceNotFoundException("Payment not found with id : " + id));
+    public PaymentResponse getPaymentById(Long paymentId, Long currentUserId, boolean isAdmin) {
+        Payment payment = repository.findById(paymentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id : " + paymentId));
+
+        if (!isAdmin && (currentUserId == null || !payment.getUserId().equals(currentUserId))) {
+            throw new AccessDeniedException("You are not allowed to view this payment");
+        }
 
         return mapToResponse(payment);
     }
 
     @Override
     @Transactional
-    public PaymentResponse updatePaymentStatus(String gatewayTransactionId, String externalStatus) 
-    {
-        Payment payment = repository.findByGatewayTransactionId(gatewayTransactionId)
-                .orElseThrow(() -> 
-                        new ResourceNotFoundException("Payment not found with gateway transaction id : " + gatewayTransactionId));
-
-        if ("succeeded".equalsIgnoreCase(externalStatus)) {
-            payment.setStatus(PaymentStatus.COMPLETED);
-        } else if ("failed".equalsIgnoreCase(externalStatus)) {
-            payment.setStatus(PaymentStatus.FAILED);
+    public PaymentResponse updatePaymentStatus(
+            String gatewayTransactionId,
+            PaymentStatus status,
+            BigDecimal webhookAmount) {
+        if (status != PaymentStatus.COMPLETED && status != PaymentStatus.FAILED) {
+            throw new IllegalArgumentException("Webhook status update only supports COMPLETED or FAILED");
         }
-        
+
+        Payment payment = repository.findByGatewayTransactionId(gatewayTransactionId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Payment not found with gateway transaction id : " + gatewayTransactionId));
+
+        if (payment.getStatus() == PaymentStatus.REFUNDED) {
+            throw new IllegalStateException("Cannot update status of a refunded payment");
+        }
+
+        if (status == PaymentStatus.COMPLETED) {
+            if (webhookAmount == null || payment.getAmount().compareTo(webhookAmount) != 0) {
+                throw new IllegalArgumentException("Webhook amount does not match expected payment amount");
+            }
+            if (payment.getStatus() == PaymentStatus.COMPLETED) {
+                return mapToResponse(payment);
+            }
+            payment.setStatus(PaymentStatus.COMPLETED);
+            payment.setUpdatedAt(LocalDateTime.now());
+            Payment saved = repository.save(payment);
+            auctionClient.markAuctionPaid(payment.getAuctionId(), internalServiceSecret);
+            return mapToResponse(saved);
+        }
+
+        if (webhookAmount != null && payment.getAmount().compareTo(webhookAmount) != 0) {
+            throw new IllegalArgumentException("Webhook amount does not match expected payment amount");
+        }
+        payment.setStatus(PaymentStatus.FAILED);
         payment.setUpdatedAt(LocalDateTime.now());
-
-        Payment updatedPayment = repository.save(payment);
-
-        return mapToResponse(updatedPayment);
+        return mapToResponse(repository.save(payment));
     }
+
     @Override
     @Transactional
-    @CircuitBreaker(
-            name = "ExternalPaymentGateway", 
-            fallbackMethod = "refundPaymentFallback"
-    )
-    public PaymentResponse refundPayment(Long id) 
-    {
+    @CircuitBreaker(name = "ExternalPaymentGateway", fallbackMethod = "refundPaymentFallback")
+    public PaymentResponse refundPayment(Long id) {
         Payment payment = repository.findById(id)
-                .orElseThrow(() -> 
-                        new ResourceNotFoundException("Payment not found with id : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found with id : " + id));
 
         if (payment.getStatus() != PaymentStatus.COMPLETED) {
             throw new IllegalStateException("Cannot refund a payment that is currently: " + payment.getStatus());
         }
-        
-        System.out.println("Attempting to connect to External Payment Gateway for refund...");
-        // throw new RuntimeException("External Gateway is down!"); // Uncomment to test fallback
 
         payment.setStatus(PaymentStatus.REFUNDED);
         payment.setUpdatedAt(LocalDateTime.now());
-        
-        Payment refundedPayment = repository.save(payment);
-
-        return mapToResponse(refundedPayment);
+        return mapToResponse(repository.save(payment));
     }
 
-    public PaymentResponse refundPaymentFallback(Long id, Throwable throwable) 
-    {
-        System.out.println("================================");
-        System.out.println("Circuit Breaker Fallback executed for Payment ID: " + id);
-        System.out.println("Reason: " + throwable.getMessage());
-        System.out.println("================================");
-
-        // Fetch the payment from the database so we don't lose the data
+    public PaymentResponse refundPaymentFallback(Long id, Throwable throwable) {
         Payment payment = repository.findById(id).orElse(null);
-
         if (payment != null) {
-            // If we found it, map all the details, but override the status
             PaymentResponse response = mapToResponse(payment);
             response.setStatus("REFUND_DELAYED_DUE_TO_GATEWAY_OUTAGE");
             return response;
         }
-
-        // Failsafe if the payment doesn't even exist in the database
         return PaymentResponse.builder()
                 .paymentId(id)
                 .status("REFUND_DELAYED_DUE_TO_GATEWAY_OUTAGE")
@@ -158,21 +193,18 @@ public class PaymentServiceImpl implements PaymentService
     }
 
     @Override
-    public List<PaymentResponse> getStuckPendingPayments() 
-    {
+    public List<PaymentResponse> getStuckPendingPayments() {
         return repository.findByStatus(PaymentStatus.PENDING)
                 .stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
-    
-    
-    private PaymentResponse mapToResponse(Payment payment) 
-    {
+
+    private PaymentResponse mapToResponse(Payment payment) {
         return PaymentResponse.builder()
                 .paymentId(payment.getId())
-                .userId(payment.getUserId())       // Added this
-                .auctionId(payment.getAuctionId()) // Added this
+                .userId(payment.getUserId())
+                .auctionId(payment.getAuctionId())
                 .amount(payment.getAmount())
                 .currency(payment.getCurrency())
                 .status(payment.getStatus().name())

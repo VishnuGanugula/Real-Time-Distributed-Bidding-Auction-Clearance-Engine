@@ -11,7 +11,7 @@ import com.klef.soa.sdp.dto.UserDTO;
 public interface UserClient 
 {
 
-    @GetMapping("/users/display/{userId}")
+    @GetMapping("/users/{userId}")
     UserDTO getUserById(@PathVariable("userId") Long userId);
     
 }

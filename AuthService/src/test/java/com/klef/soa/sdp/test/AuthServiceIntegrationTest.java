@@ -1,30 +1,33 @@
 package com.klef.soa.sdp.test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import com.klef.soa.sdp.configuration.AdminSeeder;
 import com.klef.soa.sdp.dto.AuthRequest;
 import com.klef.soa.sdp.dto.AuthResponse;
 import com.klef.soa.sdp.dto.LoginRequest;
+import com.klef.soa.sdp.dto.RefreshTokenRequest;
 import com.klef.soa.sdp.entity.Auth;
 import com.klef.soa.sdp.entity.Role;
-import com.klef.soa.sdp.exception.ResourceNotFoundException;
 import com.klef.soa.sdp.exception.UnauthorizedException;
 import com.klef.soa.sdp.repository.AuthRepository;
 import com.klef.soa.sdp.security.JwtUtil;
@@ -46,13 +49,15 @@ class AuthServiceIntegrationTest {
     private AuthServiceimpl authService;
 
     @Test
-    void testSaveUser() {
-        AuthRequest request = authRequest("Asha", "asha@example.com", "USER");
+    void testRegisterAlwaysAssignsUserRole() {
+        AuthRequest request = authRequest("Asha", "asha@example.com");
         Auth savedUser = auth(1L, "Asha", "asha@example.com", Role.USER);
+        when(repository.findByEmail("asha@example.com")).thenReturn(Optional.empty());
+        when(repository.findByContact("9876543210")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("password")).thenReturn("encoded-password");
         when(repository.save(any(Auth.class))).thenReturn(savedUser);
 
-        AuthResponse result = authService.saveUser(request);
+        AuthResponse result = authService.register(request);
 
         assertNotNull(result);
         assertEquals("asha@example.com", result.getEmail());
@@ -61,47 +66,21 @@ class AuthServiceIntegrationTest {
     }
 
     @Test
-    void testGetAllUsers() {
-        when(repository.findAll()).thenReturn(List.of(
-                auth(1L, "Asha", "asha@example.com", Role.USER)));
-
-        List<AuthResponse> result = authService.getAllUsers();
-
-        assertEquals(1, result.size());
-        assertEquals("Asha", result.get(0).getName());
-    }
-
-    @Test
-    void testGetUserById() {
-        when(repository.findById(1L)).thenReturn(Optional.of(
-                auth(1L, "Asha", "asha@example.com", Role.USER)));
-
-        AuthResponse result = authService.getUserById(1L);
-
-        assertEquals(1L, result.getId());
-        assertEquals("asha@example.com", result.getEmail());
-    }
-
-    @Test
-    void testGetUserByIdWhenUserDoesNotExist() {
-        when(repository.findById(99L)).thenReturn(Optional.empty());
-
-        assertThrows(ResourceNotFoundException.class, () -> authService.getUserById(99L));
-    }
-
-    @Test
-    void testLoginGeneratesJwtToken() {
+    void testLoginGeneratesAccessAndRefreshTokens() {
         Auth user = auth(1L, "Asha", "asha@example.com", Role.USER);
         LoginRequest request = loginRequest("asha@example.com", "password");
         when(repository.findByEmail("asha@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("password", "encoded-password")).thenReturn(true);
-        when(jwtUtil.generateToken(any(UserDetails.class))).thenReturn("jwt-token");
+        when(jwtUtil.generateToken(user)).thenReturn("jwt-token");
+        when(jwtUtil.generateRefreshToken(user)).thenReturn("refresh-token");
 
         AuthResponse result = authService.authLogin(request);
 
         assertEquals("jwt-token", result.getToken());
+        assertEquals("refresh-token", result.getRefreshToken());
         assertEquals("USER", result.getRole());
-        verify(jwtUtil).generateToken(any(UserDetails.class));
+        verify(jwtUtil).generateToken(user);
+        verify(jwtUtil).generateRefreshToken(user);
     }
 
     @Test
@@ -112,6 +91,33 @@ class AuthServiceIntegrationTest {
 
         assertThrows(UnauthorizedException.class,
                 () -> authService.authLogin(loginRequest("asha@example.com", "wrong")));
+    }
+
+    @Test
+    void testRefreshTokenIssuesNewTokens() {
+        Auth user = auth(1L, "Asha", "asha@example.com", Role.USER);
+        RefreshTokenRequest request = new RefreshTokenRequest();
+        request.setRefreshToken("valid-refresh");
+
+        when(jwtUtil.validateRefreshToken("valid-refresh")).thenReturn(true);
+        when(jwtUtil.extractUsername("valid-refresh")).thenReturn("asha@example.com");
+        when(repository.findByEmail("asha@example.com")).thenReturn(Optional.of(user));
+        when(jwtUtil.generateToken(user)).thenReturn("new-access");
+        when(jwtUtil.generateRefreshToken(user)).thenReturn("new-refresh");
+
+        AuthResponse result = authService.refreshToken(request);
+
+        assertEquals("new-access", result.getToken());
+        assertEquals("new-refresh", result.getRefreshToken());
+    }
+
+    @Test
+    void testRefreshTokenRejectsInvalidToken() {
+        RefreshTokenRequest request = new RefreshTokenRequest();
+        request.setRefreshToken("bad-token");
+        when(jwtUtil.validateRefreshToken("bad-token")).thenReturn(false);
+
+        assertThrows(UnauthorizedException.class, () -> authService.refreshToken(request));
     }
 
     @Test
@@ -127,54 +133,63 @@ class AuthServiceIntegrationTest {
     }
 
     @Test
-    void testJwtTokenCanBeGeneratedAndValidated() {
+    void testJwtTokenIncludesUserIdAndRoleClaims() {
         JwtUtil tokenUtil = new JwtUtil();
-        org.springframework.test.util.ReflectionTestUtils.setField(
-                tokenUtil, "SECRET", "mysecretkeymysecretkeymysecretkeymysecretkey123");
-        org.springframework.test.util.ReflectionTestUtils.setField(tokenUtil, "expiration", 300000L);
-        UserDetails user = org.springframework.security.core.userdetails.User
-                .withUsername("asha@example.com")
+        ReflectionTestUtils.setField(tokenUtil, "secret", "mysecretkeymysecretkeymysecretkeymysecretkey123");
+        ReflectionTestUtils.setField(tokenUtil, "expiration", 300000L);
+        ReflectionTestUtils.setField(tokenUtil, "refreshExpiration", 604800000L);
+
+        Auth authUser = auth(7L, "Admin", "admin@example.com", Role.ADMIN);
+        UserDetails userDetails = org.springframework.security.core.userdetails.User
+                .withUsername("admin@example.com")
                 .password("encoded-password")
-                .roles("USER")
+                .roles("ADMIN")
                 .build();
 
-        String token = tokenUtil.generateToken(user);
+        String accessToken = tokenUtil.generateToken(authUser);
+        String refreshToken = tokenUtil.generateRefreshToken(authUser);
 
-        assertEquals("asha@example.com", tokenUtil.extractUsername(token));
-        assertTrue(tokenUtil.validateToken(token, user));
+        assertEquals("admin@example.com", tokenUtil.extractUsername(accessToken));
+        assertEquals(7L, tokenUtil.extractUserId(accessToken));
+        assertEquals("ADMIN", tokenUtil.extractRole(accessToken));
+        assertTrue(tokenUtil.validateToken(accessToken, userDetails));
+        assertFalse(tokenUtil.validateToken(refreshToken, userDetails));
+        assertTrue(tokenUtil.validateRefreshToken(refreshToken));
     }
 
     @Test
-    void testSaveUserReportsExpectedRole() {
-        AuthRequest request = authRequest("Asha", "asha@example.com", "USER");
-        when(passwordEncoder.encode("password")).thenReturn("encoded-password");
-        when(repository.save(any(Auth.class))).thenReturn(
-                auth(1L, "Asha", "asha@example.com", Role.USER));
+    void testAdminSeederCreatesAdminWhenEnvConfiguredAndAbsent() {
+        AdminSeeder seeder = new AdminSeeder(repository, passwordEncoder);
+        ReflectionTestUtils.setField(seeder, "adminEmail", "admin@auction.com");
+        ReflectionTestUtils.setField(seeder, "adminPassword", "StrongAdminPass!");
+        ReflectionTestUtils.setField(seeder, "adminName", "System Admin");
+        ReflectionTestUtils.setField(seeder, "adminContact", "9999999999");
 
-        AuthResponse result = authService.saveUser(request);
+        when(repository.findByEmail("admin@auction.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("StrongAdminPass!")).thenReturn("encoded-admin-pass");
 
-        assertEquals("USER", result.getRole());
+        seeder.run();
+
+        verify(repository).save(any(Auth.class));
     }
 
     @Test
-    void testLoginReportsExpectedToken() {
-        Auth user = auth(1L, "Asha", "asha@example.com", Role.USER);
-        when(repository.findByEmail("asha@example.com")).thenReturn(Optional.of(user));
-        when(passwordEncoder.matches("password", "encoded-password")).thenReturn(true);
-        when(jwtUtil.generateToken(any(UserDetails.class))).thenReturn("jwt-token");
+    void testAdminSeederSkipsWhenEnvUnset() {
+        AdminSeeder seeder = new AdminSeeder(repository, passwordEncoder);
+        ReflectionTestUtils.setField(seeder, "adminEmail", "");
+        ReflectionTestUtils.setField(seeder, "adminPassword", "");
 
-        AuthResponse result = authService.authLogin(loginRequest("asha@example.com", "password"));
+        seeder.run();
 
-        assertEquals("jwt-token", result.getToken());
+        verify(repository, never()).save(any(Auth.class));
     }
 
-    private AuthRequest authRequest(String name, String email, String role) {
+    private AuthRequest authRequest(String name, String email) {
         AuthRequest request = new AuthRequest();
         request.setName(name);
         request.setEmail(email);
         request.setPassword("password");
         request.setContact("9876543210");
-        request.setRole(role);
         return request;
     }
 

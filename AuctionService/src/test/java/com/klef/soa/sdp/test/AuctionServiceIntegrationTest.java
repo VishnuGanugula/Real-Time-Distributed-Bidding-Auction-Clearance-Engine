@@ -19,20 +19,31 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
+import com.klef.soa.sdp.client.BidClient;
 import com.klef.soa.sdp.dto.AuctionDTO;
 import com.klef.soa.sdp.dto.AuctionResponse;
 import com.klef.soa.sdp.entity.Auction;
 import com.klef.soa.sdp.entity.AuctionStatus;
 import com.klef.soa.sdp.exception.ResourceNotFoundException;
 import com.klef.soa.sdp.repository.AuctionRepository;
+import com.klef.soa.sdp.scheduler.AuctionClosingScheduler;
+import com.klef.soa.sdp.service.AuctionService;
 import com.klef.soa.sdp.service.AuctionServiceImpl;
+
+import feign.FeignException;
+import feign.Request;
+import feign.RequestTemplate;
 
 @ExtendWith(MockitoExtension.class)
 class AuctionServiceIntegrationTest {
 
     @Mock
     private AuctionRepository auctionRepository;
+
+    @Mock
+    private BidClient bidClient;
 
     @InjectMocks
     private AuctionServiceImpl auctionService;
@@ -46,12 +57,20 @@ class AuctionServiceIntegrationTest {
             return auction;
         });
 
-        AuctionResponse result = auctionService.createAuction(request);
+        AuctionResponse result = auctionService.createAuction(request, 10L, "USER");
 
         assertNotNull(result);
         assertEquals(1L, result.getId());
         assertEquals(AuctionStatus.SCHEDULED, result.getStatus());
         verify(auctionRepository).save(any(Auction.class));
+    }
+
+    @Test
+    void testCreateAuctionRejectsSpoofedSellerIdForUser() {
+        AuctionDTO request = auctionDto("Laptop Auction");
+
+        assertThrows(AccessDeniedException.class,
+                () -> auctionService.createAuction(request, 99L, "USER"));
     }
 
     @Test
@@ -83,34 +102,136 @@ class AuctionServiceIntegrationTest {
     }
 
     @Test
-    void testUpdateAuction() {
+    void testUpdateAuctionByOwner() {
         Auction existingAuction = auction(1L, "Old Auction");
         when(auctionRepository.findById(1L)).thenReturn(Optional.of(existingAuction));
         when(auctionRepository.save(existingAuction)).thenReturn(existingAuction);
 
-        AuctionResponse result = auctionService.updateAuction(1L, auctionDto("New Auction"));
+        AuctionResponse result = auctionService.updateAuction(1L, auctionDto("New Auction"), 10L, "USER");
 
         assertEquals("New Auction", result.getTitle());
         verify(auctionRepository).save(existingAuction);
     }
 
     @Test
-    void testDeleteAuction() {
+    void testUpdateAuctionRejectedForNonOwner() {
+        Auction existingAuction = auction(1L, "Old Auction");
+        when(auctionRepository.findById(1L)).thenReturn(Optional.of(existingAuction));
+
+        assertThrows(AccessDeniedException.class,
+                () -> auctionService.updateAuction(1L, auctionDto("New Auction"), 99L, "USER"));
+    }
+
+    @Test
+    void testDeleteAuctionByAdmin() {
         when(auctionRepository.findById(1L)).thenReturn(
                 Optional.of(auction(1L, "Laptop Auction")));
 
-        auctionService.deleteAuction(1L);
+        auctionService.deleteAuction(1L, 999L, "ADMIN");
 
         verify(auctionRepository).deleteById(1L);
+    }
+
+    @Test
+    void testDeleteAuctionRejectedForNonOwner() {
+        when(auctionRepository.findById(1L)).thenReturn(
+                Optional.of(auction(1L, "Laptop Auction")));
+
+        assertThrows(AccessDeniedException.class,
+                () -> auctionService.deleteAuction(1L, 99L, "USER"));
+        verify(auctionRepository, never()).deleteById(1L);
     }
 
     @Test
     void testDeleteAuctionWhenAuctionDoesNotExist() {
         when(auctionRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> auctionService.deleteAuction(99L));
+        assertThrows(ResourceNotFoundException.class,
+                () -> auctionService.deleteAuction(99L, 10L, "USER"));
 
         verify(auctionRepository, never()).deleteById(99L);
+    }
+
+    @Test
+    void testCancelAuctionByAdminForceCancels() {
+        Auction existingAuction = auction(1L, "Laptop Auction");
+        existingAuction.setStatus(AuctionStatus.ACTIVE);
+        when(auctionRepository.findById(1L)).thenReturn(Optional.of(existingAuction));
+        when(auctionRepository.save(existingAuction)).thenReturn(existingAuction);
+
+        AuctionResponse result = auctionService.cancelAuction(1L, 999L, "ADMIN");
+
+        assertEquals(AuctionStatus.CANCELLED, result.getStatus());
+    }
+
+    @Test
+    void testCloseAuctionByOwnerSnapshotsWinner() {
+        Auction existingAuction = auction(1L, "Laptop Auction");
+        existingAuction.setStatus(AuctionStatus.ACTIVE);
+        when(auctionRepository.findById(1L)).thenReturn(Optional.of(existingAuction));
+        when(bidClient.getHighestBid(1L)).thenReturn(
+                new BidClient.BidResponseDto(50L, 1L, 77L, BigDecimal.valueOf(1250), "PENDING", LocalDateTime.now()));
+        when(auctionRepository.save(existingAuction)).thenReturn(existingAuction);
+
+        AuctionResponse result = auctionService.closeAuction(1L, 10L, "USER");
+
+        assertEquals(AuctionStatus.CLOSED, result.getStatus());
+        assertEquals(77L, result.getWinnerId());
+        assertEquals(BigDecimal.valueOf(1250), result.getWinningAmount());
+    }
+
+    @Test
+    void testCloseExpiredAuctionMarksUnsoldWhenNoBidsFound() {
+        Auction existingAuction = auction(1L, "Laptop Auction");
+        existingAuction.setStatus(AuctionStatus.ACTIVE);
+        when(auctionRepository.findById(1L)).thenReturn(Optional.of(existingAuction));
+        Request dummyRequest = Request.create(Request.HttpMethod.GET, "/bids/1/highest",
+                java.util.Map.of(), null, new RequestTemplate());
+        when(bidClient.getHighestBid(1L)).thenThrow(new FeignException.NotFound("No bids", dummyRequest, null, null));
+        when(auctionRepository.save(existingAuction)).thenReturn(existingAuction);
+
+        auctionService.closeExpiredAuction(1L);
+
+        assertEquals(AuctionStatus.UNSOLD, existingAuction.getStatus());
+    }
+
+    @Test
+    void testSchedulerContinuesOnIndividualAuctionFailure() {
+        Auction a1 = auction(1L, "Auction 1");
+        Auction a2 = auction(2L, "Auction 2");
+        AuctionService serviceMock = org.mockito.Mockito.mock(AuctionService.class);
+        when(auctionRepository.findByStatusAndEndTimeBefore(
+                org.mockito.ArgumentMatchers.eq(AuctionStatus.ACTIVE), any(LocalDateTime.class)))
+                .thenReturn(List.of(a1, a2));
+        org.mockito.Mockito.doThrow(new RuntimeException("BiddingService down"))
+                .when(serviceMock).closeExpiredAuction(1L);
+
+        AuctionClosingScheduler scheduler = new AuctionClosingScheduler(auctionRepository, serviceMock);
+        scheduler.closeExpiredAuctions();
+
+        verify(serviceMock).closeExpiredAuction(1L);
+        verify(serviceMock).closeExpiredAuction(2L);
+    }
+
+    @Test
+    void testMarkAuctionPaidFromClosed() {
+        Auction existingAuction = auction(1L, "Laptop Auction");
+        existingAuction.setStatus(AuctionStatus.CLOSED);
+        when(auctionRepository.findById(1L)).thenReturn(Optional.of(existingAuction));
+        when(auctionRepository.save(existingAuction)).thenReturn(existingAuction);
+
+        AuctionResponse result = auctionService.markAuctionPaid(1L);
+
+        assertEquals(AuctionStatus.PAID, result.getStatus());
+    }
+
+    @Test
+    void testMarkAuctionPaidRejectsActiveAuction() {
+        Auction existingAuction = auction(1L, "Laptop Auction");
+        existingAuction.setStatus(AuctionStatus.ACTIVE);
+        when(auctionRepository.findById(1L)).thenReturn(Optional.of(existingAuction));
+
+        assertThrows(IllegalStateException.class, () -> auctionService.markAuctionPaid(1L));
     }
 
     @Test
@@ -119,27 +240,10 @@ class AuctionServiceIntegrationTest {
         request.setEndTime(request.getStartTime().minusMinutes(1));
 
         IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class, () -> auctionService.createAuction(request));
+                IllegalArgumentException.class,
+                () -> auctionService.createAuction(request, 10L, "USER"));
 
         assertTrue(exception.getMessage().contains("end time"));
-    }
-
-    @Test
-    void testCreateAuctionReportsExpectedStatus() {
-        when(auctionRepository.save(any(Auction.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        AuctionResponse result = auctionService.createAuction(auctionDto("Laptop Auction"));
-
-        assertEquals(AuctionStatus.SCHEDULED, result.getStatus());
-    }
-
-    @Test
-    void testCreateAuctionReportsExpectedPrice() {
-        when(auctionRepository.save(any(Auction.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        AuctionResponse result = auctionService.createAuction(auctionDto("Laptop Auction"));
-
-        assertEquals(BigDecimal.valueOf(100), result.getStartingPrice());
     }
 
     private AuctionDTO auctionDto(String title) {

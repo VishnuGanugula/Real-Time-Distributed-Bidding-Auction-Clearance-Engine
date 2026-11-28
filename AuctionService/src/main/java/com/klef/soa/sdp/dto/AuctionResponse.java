@@ -23,6 +23,8 @@ public class AuctionResponse {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private AuctionStatus status;
+    private Long winnerId;
+    private BigDecimal winningAmount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -42,6 +44,10 @@ public class AuctionResponse {
     public void setEndTime(LocalDateTime endTime) { this.endTime = endTime; }
     public AuctionStatus getStatus() { return status; }
     public void setStatus(AuctionStatus status) { this.status = status; }
+    public Long getWinnerId() { return winnerId; }
+    public void setWinnerId(Long winnerId) { this.winnerId = winnerId; }
+    public BigDecimal getWinningAmount() { return winningAmount; }
+    public void setWinningAmount(BigDecimal winningAmount) { this.winningAmount = winningAmount; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
@@ -59,6 +65,8 @@ public class AuctionResponse {
         public AuctionResponseBuilder startTime(LocalDateTime startTime) { response.startTime = startTime; return this; }
         public AuctionResponseBuilder endTime(LocalDateTime endTime) { response.endTime = endTime; return this; }
         public AuctionResponseBuilder status(AuctionStatus status) { response.status = status; return this; }
+        public AuctionResponseBuilder winnerId(Long winnerId) { response.winnerId = winnerId; return this; }
+        public AuctionResponseBuilder winningAmount(BigDecimal winningAmount) { response.winningAmount = winningAmount; return this; }
         public AuctionResponseBuilder createdAt(LocalDateTime createdAt) { response.createdAt = createdAt; return this; }
         public AuctionResponseBuilder updatedAt(LocalDateTime updatedAt) { response.updatedAt = updatedAt; return this; }
         public AuctionResponse build() { return response; }
