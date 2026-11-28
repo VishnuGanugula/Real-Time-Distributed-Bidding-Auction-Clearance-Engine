@@ -76,8 +76,8 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         try {
             Claims claims = parseAndValidateClaims(token);
             String tokenType = claims.get("type", String.class);
-            if ("refresh".equalsIgnoreCase(tokenType)) {
-                return unauthorizedResponse(exchange.getResponse(), "Refresh token cannot be used for API access");
+            if (!"access".equalsIgnoreCase(tokenType)) {
+                return unauthorizedResponse(exchange.getResponse(), "An access token is required for API access");
             }
 
             Object userIdObj = claims.get("userId");

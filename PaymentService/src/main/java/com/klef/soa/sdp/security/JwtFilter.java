@@ -20,8 +20,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Stateless JWT filter that authenticates callers via Bearer JWT (direct or proxied),
- * falls back to gateway-injected identity headers, or validates webhook secrets on status callbacks.
+ * Stateless JWT filter that authenticates callers via Bearer JWT or validates webhook secrets
+ * on payment status callbacks. Client-supplied identity headers are never trusted.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,21 +42,27 @@ public class JwtFilter extends OncePerRequestFilter {
         if (SecurityContextHolder.getContext().getAuthentication() == null) {
             String header = request.getHeader("Authorization");
 
-            if (header != null && header.startsWith("Bearer ")) {
+            if (header != null) {
+                if (!header.startsWith("Bearer ")) {
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid Authorization header");
+                    return;
+                }
                 String token = header.substring(7).trim();
                 if (jwtUtil.isTokenValid(token)) {
                     Long userId = jwtUtil.extractUserId(token);
                     String role = jwtUtil.extractRole(token);
                     if (userId != null && role != null && !role.isBlank()) {
                         setAuthentication(String.valueOf(userId), role, request);
+                    } else {
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token is missing identity claims");
+                        return;
                     }
+                } else {
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired access token");
+                    return;
                 }
             } else {
-                String userId = request.getHeader("X-User-Id");
-                String userRole = request.getHeader("X-User-Role");
-                if (userId != null && !userId.isBlank() && userRole != null && !userRole.isBlank()) {
-                    setAuthentication(userId.trim(), userRole.trim(), request);
-                } else if (isStatusWebhookPath(request)
+                if (isStatusWebhookPath(request)
                         && isValidWebhookSecret(request.getHeader("X-Webhook-Secret"))) {
                     setAuthentication("webhook", "WEBHOOK", request);
                 }

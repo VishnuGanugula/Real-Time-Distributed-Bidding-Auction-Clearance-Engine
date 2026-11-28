@@ -1,24 +1,33 @@
 package com.klef.soa.sdp.security;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.Key;
+import java.util.Date;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/**
- * Populates Spring SecurityContext from verified identity headers injected by the API Gateway.
- */
+/** Authenticates direct service calls with the same signed access token as the API gateway. */
 @Component
 public class GatewayAuthFilter extends OncePerRequestFilter {
+
+    @Value("${jwt.secret}")
+    private String jwtSecret;
 
     @Override
     protected void doFilterInternal(
@@ -27,19 +36,52 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
             FilterChain filterChain)
             throws ServletException, IOException {
 
-        String userId = request.getHeader("X-User-Id");
-        String userRole = request.getHeader("X-User-Role");
-
-        if (userId != null && !userId.isBlank() && userRole != null && !userRole.isBlank()) {
-            String normalizedRole = userRole.startsWith("ROLE_") ? userRole : "ROLE_" + userRole;
-            UsernamePasswordAuthenticationToken authentication =
-                    new UsernamePasswordAuthenticationToken(
-                            userId.trim(),
-                            null,
-                            List.of(new SimpleGrantedAuthority(normalizedRole.trim())));
-            SecurityContextHolder.getContext().setAuthentication(authentication);
+        String authorization = request.getHeader("Authorization");
+        if (authorization != null) {
+            if (!authorization.startsWith("Bearer ")) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid Authorization header");
+                return;
+            }
+            try {
+                Claims claims = parseAccessToken(authorization.substring(7).trim());
+                Number userId = claims.get("userId", Number.class);
+                String role = claims.get("role", String.class);
+                if (userId == null || role == null || role.isBlank()) {
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token is missing identity claims");
+                    return;
+                }
+                String authority = role.startsWith("ROLE_") ? role : "ROLE_" + role;
+                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                        String.valueOf(userId.longValue()),
+                        null,
+                        List.of(new SimpleGrantedAuthority(authority)));
+                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+            } catch (Exception ex) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired access token");
+                return;
+            }
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private Claims parseAccessToken(String token) {
+        Claims claims = Jwts.parserBuilder()
+                .setSigningKey(getSigningKey())
+                .setAllowedClockSkewSeconds(30)
+                .build()
+                .parseClaimsJws(token)
+                .getBody();
+        Date expiration = claims.getExpiration();
+        if (!"access".equalsIgnoreCase(claims.get("type", String.class))
+                || expiration == null || expiration.before(new Date())) {
+            throw new IllegalArgumentException("Token is not a valid access token");
+        }
+        return claims;
+    }
+
+    private Key getSigningKey() {
+        return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 }

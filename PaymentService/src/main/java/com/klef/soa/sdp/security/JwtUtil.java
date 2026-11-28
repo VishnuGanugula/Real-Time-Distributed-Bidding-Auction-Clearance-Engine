@@ -34,7 +34,7 @@ public class JwtUtil {
         try {
             Claims claims = getClaims(token);
             String type = claims.get("type", String.class);
-            if ("refresh".equalsIgnoreCase(type)) {
+            if (!"access".equalsIgnoreCase(type)) {
                 return false;
             }
             Date expiration = claims.getExpiration();
