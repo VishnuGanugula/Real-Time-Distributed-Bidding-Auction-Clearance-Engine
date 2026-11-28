@@ -35,7 +35,7 @@ public class AuthServiceimpl implements AuthService {
             throw new IllegalArgumentException("Contact number is already registered");
         }
 
-        // Always assign Role.USER on public registration to prevent privilege escalation.
+        // Role input is shown for API clarity, but public registration can create USER accounts only.
         Auth auth = Auth.builder()
                 .name(request.getName())
                 .email(request.getEmail())

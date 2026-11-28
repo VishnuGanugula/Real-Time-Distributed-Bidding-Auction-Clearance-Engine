@@ -7,15 +7,15 @@ import com.klef.soa.sdp.dto.UserResponseDTO;
 
 public interface UserService {
 
-    UserResponseDTO createUser(UserDTO userDTO);
+    UserResponseDTO createUser(UserDTO userDTO, Long authId);
 
     List<UserResponseDTO> getAllUsers();
 
-    UserResponseDTO getUserById(Long id);
+    UserResponseDTO getUserByAuthId(Long authId);
 
-    UserResponseDTO updateUser(Long id, UserDTO userDTO);
+    UserResponseDTO updateUser(Long authId, UserDTO userDTO);
 
-    UserResponseDTO updateUserStatus(Long id, Boolean status);
+    UserResponseDTO updateUserStatus(Long authId, Boolean status);
 
-    void deleteUser(Long id);
+    void deleteUser(Long authId);
 }

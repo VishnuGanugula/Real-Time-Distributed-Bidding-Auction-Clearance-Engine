@@ -28,7 +28,7 @@ public class AuthController {
 
     private final AuthService service;
 
-    @Operation(summary = "Register account", description = "Register a new user account with the USER role.")
+    @Operation(summary = "Register account", description = "Register a new user account. Public registration always creates the USER role; ADMIN accounts are provisioned securely.")
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@Valid @RequestBody AuthRequest request) {
         return new ResponseEntity<>(service.register(request), HttpStatus.CREATED);

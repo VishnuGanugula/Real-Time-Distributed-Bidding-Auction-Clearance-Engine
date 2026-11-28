@@ -51,6 +51,7 @@ class AuthServiceIntegrationTest {
     @Test
     void testRegisterAlwaysAssignsUserRole() {
         AuthRequest request = authRequest("Asha", "asha@example.com");
+        request.setRole(Role.ADMIN);
         Auth savedUser = auth(1L, "Asha", "asha@example.com", Role.USER);
         when(repository.findByEmail("asha@example.com")).thenReturn(Optional.empty());
         when(repository.findByContact("9876543210")).thenReturn(Optional.empty());

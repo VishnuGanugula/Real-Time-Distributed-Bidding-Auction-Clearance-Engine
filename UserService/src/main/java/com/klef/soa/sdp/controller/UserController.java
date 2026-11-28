@@ -5,6 +5,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,10 +37,13 @@ public class UserController {
     private final UserService service;
 
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    @Operation(summary = "Create user", description = "Create a user profile for an authenticated account.")
+    @Operation(summary = "Create user", description = "Create a profile linked to the authenticated AuthService account. Password is stored only as a BCrypt hash.")
     @PostMapping
-    public ResponseEntity<UserResponseDTO> saveUser(@Valid @RequestBody UserDTO userDTO) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.createUser(userDTO));
+    public ResponseEntity<UserResponseDTO> saveUser(
+            Authentication authentication,
+            @Valid @RequestBody UserDTO userDTO) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(service.createUser(userDTO, authenticatedAccountId(authentication)));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -49,36 +53,40 @@ public class UserController {
         return ResponseEntity.ok(service.getAllUsers());
     }
 
-    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
-    @Operation(summary = "Display user by ID", description = "Return a user profile by ID; users may view their own.")
-    @GetMapping("/{id}")
-    public ResponseEntity<UserResponseDTO> getUserById(@PathVariable Long id) {
-        return ResponseEntity.ok(service.getUserById(id));
+    @PreAuthorize("hasRole('ADMIN') or #authId.toString() == authentication.name")
+    @Operation(summary = "Display user by Auth ID", description = "Return a profile linked to an AuthService account; users may view their own.")
+    @GetMapping("/{authId}")
+    public ResponseEntity<UserResponseDTO> getUserByAuthId(@PathVariable Long authId) {
+        return ResponseEntity.ok(service.getUserByAuthId(authId));
     }
 
-    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
-    @Operation(summary = "Update user", description = "Update a user profile; users may update their own.")
-    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or #authId.toString() == authentication.name")
+    @Operation(summary = "Update user", description = "Update a profile by AuthService account ID; users may update their own.")
+    @PutMapping("/{authId}")
     public ResponseEntity<UserResponseDTO> updateUser(
-            @PathVariable Long id,
+            @PathVariable Long authId,
             @Valid @RequestBody UserDTO userDTO) {
-        return ResponseEntity.ok(service.updateUser(id, userDTO));
+        return ResponseEntity.ok(service.updateUser(authId, userDTO));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Update user status", description = "Activate or suspend a user profile. Admin access is required.")
-    @PatchMapping("/{id}/status")
+    @Operation(summary = "Update user status", description = "Activate or suspend a profile by AuthService account ID. Admin access is required.")
+    @PatchMapping("/{authId}/status")
     public ResponseEntity<UserResponseDTO> updateUserStatus(
-            @PathVariable Long id,
+            @PathVariable Long authId,
             @Valid @RequestBody UserStatusRequest request) {
-        return ResponseEntity.ok(service.updateUserStatus(id, request.getStatus()));
+        return ResponseEntity.ok(service.updateUserStatus(authId, request.getStatus()));
     }
 
-    @PreAuthorize("hasRole('ADMIN') or #id.toString() == authentication.name")
-    @Operation(summary = "Delete user", description = "Delete a user profile; users may delete their own.")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<String> deleteUser(@PathVariable Long id) {
-        service.deleteUser(id);
+    @PreAuthorize("hasRole('ADMIN') or #authId.toString() == authentication.name")
+    @Operation(summary = "Delete user", description = "Delete a profile by AuthService account ID; users may delete their own.")
+    @DeleteMapping("/{authId}")
+    public ResponseEntity<String> deleteUser(@PathVariable Long authId) {
+        service.deleteUser(authId);
         return ResponseEntity.ok("User deleted successfully");
+    }
+
+    private Long authenticatedAccountId(Authentication authentication) {
+        return Long.valueOf(authentication.getName());
     }
 }

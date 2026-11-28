@@ -17,6 +17,9 @@ public class User {
     @Column(name = "id")
     private Long id;
 
+    @Column(name = "auth_id", unique = true)
+    private Long authId;
+
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
@@ -31,6 +34,9 @@ public class User {
 
     @Column(name = "city", length = 100)
     private String city;
+
+    @Column(name = "password_hash", length = 100)
+    private String passwordHash;
 
     @Column(name = "status", nullable = false)
     private Boolean status;
@@ -62,6 +68,14 @@ public class User {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getAuthId() {
+        return authId;
+    }
+
+    public void setAuthId(Long authId) {
+        this.authId = authId;
     }
 
     public String getFullName() {
@@ -102,6 +116,14 @@ public class User {
 
     public void setCity(String city) {
         this.city = city;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public Boolean getStatus() {

@@ -13,6 +13,7 @@ import lombok.NoArgsConstructor;
 @Builder
 public class UserResponseDTO {
     private Long id;
+    private Long authId;
     private String fullName;
     private String email;
     private String phone;

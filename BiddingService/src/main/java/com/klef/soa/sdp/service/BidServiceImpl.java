@@ -123,7 +123,9 @@ public class BidServiceImpl implements BidService {
         try {
             return userClient.getUserById(userId);
         } catch (FeignException.NotFound ex) {
-            throw new ResourceNotFoundException("Bidder not found with id: " + userId);
+            throw new ResourceNotFoundException(
+                    "No UserService profile is linked to authenticated account id: " + userId
+                            + ". Create the profile with POST /users before placing a bid.");
         }
     }
 

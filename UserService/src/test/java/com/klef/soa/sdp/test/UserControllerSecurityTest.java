@@ -67,9 +67,9 @@ class UserControllerSecurityTest {
     }
 
     @Test
-    void getUserByIdAllowsOwnerOrAdminAndRejectsOtherUser() throws Exception {
-        UserResponseDTO dto = UserResponseDTO.builder().id(5L).fullName("Asha").email("a@b.com").status(true).build();
-        when(userService.getUserById(5L)).thenReturn(dto);
+    void getUserByAuthIdAllowsOwnerOrAdminAndRejectsOtherUser() throws Exception {
+        UserResponseDTO dto = UserResponseDTO.builder().id(1L).authId(5L).fullName("Asha").email("a@b.com").status(true).build();
+        when(userService.getUserByAuthId(5L)).thenReturn(dto);
 
         mockMvc.perform(get("/users/5")
                         .header("Authorization", bearerToken(5L, "USER")))
@@ -106,11 +106,11 @@ class UserControllerSecurityTest {
                         .content("{\"fullName\":\"\",\"email\":\"invalid\"}"))
                 .andExpect(status().isBadRequest());
 
-        when(userService.createUser(any())).thenReturn(UserResponseDTO.builder().id(1L).build());
+        when(userService.createUser(any(), eq(1L))).thenReturn(UserResponseDTO.builder().id(1L).authId(1L).build());
         mockMvc.perform(post("/users")
                         .header("Authorization", bearerToken(1L, "USER"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fullName\":\"Asha\",\"email\":\"asha@example.com\"}"))
+                        .content("{\"fullName\":\"Asha\",\"email\":\"asha@example.com\",\"password\":\"StrongPass123!\"}"))
                 .andExpect(status().isCreated());
     }
 
