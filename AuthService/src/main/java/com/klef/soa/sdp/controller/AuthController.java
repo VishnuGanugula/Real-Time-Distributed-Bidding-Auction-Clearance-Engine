@@ -34,13 +34,13 @@ public class AuthController {
         return new ResponseEntity<>(service.register(request), HttpStatus.CREATED);
     }
 
-    @Operation(summary = "Log in", description = "Validate credentials and return access and refresh tokens.")
+    @Operation(summary = "Log in", description = "Validate credentials and return access and refresh tokens. Use the access token field in Authorize for service APIs; the refresh token is only for /auth/refresh.")
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(service.authLogin(request));
     }
 
-    @Operation(summary = "Refresh access token", description = "Exchange a valid refresh token for a new token pair.")
+    @Operation(summary = "Refresh access token", description = "Exchange the refresh token in the request body for a new token pair. Use the returned access token in Authorize.")
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return ResponseEntity.ok(service.refreshToken(request));
