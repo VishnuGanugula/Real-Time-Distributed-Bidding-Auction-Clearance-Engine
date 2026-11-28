@@ -7,8 +7,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Date;
 import java.util.List;
 
+import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -25,10 +28,19 @@ import com.klef.soa.sdp.entity.AuctionStatus;
 import com.klef.soa.sdp.security.GatewayAuthFilter;
 import com.klef.soa.sdp.service.AuctionService;
 
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.security.Keys;
+
 @WebMvcTest(AuctionController.class)
 @Import({SecurityConfig.class, GatewayAuthFilter.class})
-@TestPropertySource(properties = "internal.service.secret=test-internal-secret")
+@TestPropertySource(properties = {
+        "internal.service.secret=test-internal-secret",
+        "jwt.secret=test-jwt-secret-which-is-long-enough-123456"
+})
 class AuctionControllerSecurityTest {
+
+    private static final String JWT_SECRET = "test-jwt-secret-which-is-long-enough-123456";
 
     @Autowired
     private MockMvc mockMvc;
@@ -58,16 +70,14 @@ class AuctionControllerSecurityTest {
         when(auctionService.cancelAuction(eq(1L), eq(10L), eq("ADMIN"))).thenReturn(response);
 
         mockMvc.perform(patch("/auctions/1/cancel")
-                        .header("X-User-Id", "10")
-                        .header("X-User-Role", "ADMIN"))
+                        .header("Authorization", bearerToken(10L, "ADMIN")))
                 .andExpect(status().isOk());
     }
 
     @Test
     void markPaidRequiresInternalSecretOrAdminAndForbidsRegularUser() throws Exception {
         mockMvc.perform(patch("/auctions/1/mark-paid")
-                        .header("X-User-Id", "10")
-                        .header("X-User-Role", "USER"))
+                        .header("Authorization", bearerToken(10L, "USER")))
                 .andExpect(status().isForbidden());
 
         when(auctionService.markAuctionPaid(1L))
@@ -76,5 +86,19 @@ class AuctionControllerSecurityTest {
         mockMvc.perform(patch("/auctions/1/mark-paid")
                         .header("X-Internal-Secret", "test-internal-secret"))
                 .andExpect(status().isOk());
+    }
+
+    private String bearerToken(Long userId, String role) {
+        SecretKey key = Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8));
+        String token = Jwts.builder()
+                .setSubject("user" + userId + "@example.com")
+                .claim("userId", userId)
+                .claim("role", role)
+                .claim("type", "access")
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(key, SignatureAlgorithm.HS256)
+                .compact();
+        return "Bearer " + token;
     }
 }

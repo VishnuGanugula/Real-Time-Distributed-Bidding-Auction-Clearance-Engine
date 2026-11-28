@@ -69,7 +69,7 @@ public class JwtUtil {
     public boolean validateToken(String token, UserDetails userDetails) {
         Claims claims = getClaims(token);
         String type = claims.get("type", String.class);
-        if ("refresh".equalsIgnoreCase(type)) {
+        if (!"access".equalsIgnoreCase(type)) {
             return false;
         }
         String username = claims.getSubject();

@@ -18,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.klef.soa.sdp.dto.UserDTO;
 import com.klef.soa.sdp.dto.UserResponseDTO;
@@ -32,6 +33,9 @@ class UserServiceIntegrationTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     @InjectMocks
     private UserServiceImpl userService;
 
@@ -40,14 +44,18 @@ class UserServiceIntegrationTest {
         UserDTO userDTO = userDto("Asha", "asha@example.com");
         User savedUser = user("Asha", "asha@example.com");
         savedUser.setId(1L);
+        savedUser.setAuthId(7L);
+        when(userRepository.findByAuthId(7L)).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("StrongPass123!")).thenReturn("hashed-password");
         when(userRepository.save(any(User.class))).thenReturn(savedUser);
 
-        UserResponseDTO result = userService.createUser(userDTO);
+        UserResponseDTO result = userService.createUser(userDTO, 7L);
 
         assertNotNull(result);
         assertEquals(1L, result.getId());
         assertEquals("Asha", result.getFullName());
         assertEquals("asha@example.com", result.getEmail());
+        assertEquals(7L, result.getAuthId());
         verify(userRepository).save(any(User.class));
     }
 
@@ -64,36 +72,53 @@ class UserServiceIntegrationTest {
     }
 
     @Test
-    void testGetUserById() {
+    void testGetUserByAuthId() {
         User existingUser = user("Asha", "asha@example.com");
         existingUser.setId(1L);
-        when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
+        existingUser.setAuthId(7L);
+        when(userRepository.findByAuthId(7L)).thenReturn(Optional.of(existingUser));
 
-        UserResponseDTO result = userService.getUserById(1L);
+        UserResponseDTO result = userService.getUserByAuthId(7L);
 
         assertEquals(1L, result.getId());
         assertEquals("Asha", result.getFullName());
     }
 
     @Test
-    void testGetUserByIdWhenUserDoesNotExist() {
+    void testGetUserByAuthIdWhenUserDoesNotExist() {
+        when(userRepository.findByAuthId(99L)).thenReturn(Optional.empty());
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
 
         ResourceNotFoundException exception = assertThrows(
-                ResourceNotFoundException.class, () -> userService.getUserById(99L));
+                ResourceNotFoundException.class, () -> userService.getUserByAuthId(99L));
 
         assertTrue(exception.getMessage().contains("99"));
+    }
+
+    @Test
+    void testGetUserByAuthIdSupportsMatchingLegacyProfileId() {
+        User existingUser = user("Asha", "asha@example.com");
+        existingUser.setId(7L);
+        existingUser.setAuthId(null);
+        when(userRepository.findByAuthId(7L)).thenReturn(Optional.empty());
+        when(userRepository.findById(7L)).thenReturn(Optional.of(existingUser));
+
+        UserResponseDTO result = userService.getUserByAuthId(7L);
+
+        assertEquals(7L, result.getId());
     }
 
     @Test
     void testUpdateUser() {
         User existingUser = user("Old Name", "old@example.com");
         existingUser.setId(1L);
+        existingUser.setAuthId(7L);
         UserDTO updateDTO = userDto("New Name", "new@example.com");
-        when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
+        when(userRepository.findByAuthId(7L)).thenReturn(Optional.of(existingUser));
+        when(passwordEncoder.encode("StrongPass123!")).thenReturn("hashed-password");
         when(userRepository.save(existingUser)).thenReturn(existingUser);
 
-        UserResponseDTO result = userService.updateUser(1L, updateDTO);
+        UserResponseDTO result = userService.updateUser(7L, updateDTO);
 
         assertEquals("New Name", result.getFullName());
         assertEquals("new@example.com", result.getEmail());
@@ -104,11 +129,12 @@ class UserServiceIntegrationTest {
     void testUpdateUserStatusSuspendsUser() {
         User existingUser = user("Asha", "asha@example.com");
         existingUser.setId(1L);
+        existingUser.setAuthId(7L);
         existingUser.setStatus(true);
-        when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
+        when(userRepository.findByAuthId(7L)).thenReturn(Optional.of(existingUser));
         when(userRepository.save(existingUser)).thenReturn(existingUser);
 
-        UserResponseDTO result = userService.updateUserStatus(1L, false);
+        UserResponseDTO result = userService.updateUserStatus(7L, false);
 
         assertFalse(result.getStatus());
         verify(userRepository).save(existingUser);
@@ -118,16 +144,17 @@ class UserServiceIntegrationTest {
     void testDeleteUser() {
         User existingUser = user("Asha", "asha@example.com");
         existingUser.setId(1L);
-        when(userRepository.findById(1L)).thenReturn(Optional.of(existingUser));
+        existingUser.setAuthId(7L);
+        when(userRepository.findByAuthId(7L)).thenReturn(Optional.of(existingUser));
 
-        userService.deleteUser(1L);
+        userService.deleteUser(7L);
 
         verify(userRepository).deleteById(1L);
     }
 
     @Test
     void testDeleteUserWhenUserDoesNotExist() {
-        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+        when(userRepository.findByAuthId(99L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> userService.deleteUser(99L));
 
@@ -142,11 +169,14 @@ class UserServiceIntegrationTest {
                 .phone("9876543210")
                 .address("Main Street")
                 .city("Vijayawada")
+                .password("StrongPass123!")
                 .status(true)
                 .build();
+        when(userRepository.findByAuthId(7L)).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("StrongPass123!")).thenReturn("hashed-password");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        UserResponseDTO result = userService.createUser(userDTO);
+        UserResponseDTO result = userService.createUser(userDTO, 7L);
 
         assertEquals("9876543210", result.getPhone());
         assertEquals("Main Street", result.getAddress());
@@ -161,6 +191,7 @@ class UserServiceIntegrationTest {
                 .phone("9876543210")
                 .address("Main Street")
                 .city("Vijayawada")
+                .password("StrongPass123!")
                 .status(true)
                 .build();
     }
@@ -173,6 +204,7 @@ class UserServiceIntegrationTest {
         user.setAddress("Main Street");
         user.setCity("Vijayawada");
         user.setStatus(true);
+        user.setAuthId(7L);
         return user;
     }
 }

@@ -20,18 +20,22 @@ import com.klef.soa.sdp.dto.PaymentResponse;
 import com.klef.soa.sdp.dto.PaymentStatusUpdateRequest;
 import com.klef.soa.sdp.service.PaymentService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
 @Validated
 @RequiredArgsConstructor
+@Tag(name = "Payments", description = "Create and manage auction payments")
 @RequestMapping("/payments")
 public class PaymentController {
 
     private final PaymentService paymentService;
 
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Create payment", description = "Create a payment for a closed auction the user won.")
     @PostMapping
     public ResponseEntity<PaymentResponse> createPayment(
             @Valid @RequestBody PaymentRequest request,
@@ -43,6 +47,7 @@ public class PaymentController {
     }
 
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    @Operation(summary = "Display payment by ID", description = "Return a payment owned by the user or an admin.")
     @GetMapping("/{paymentId}")
     public ResponseEntity<PaymentResponse> getPaymentById(
             @PathVariable Long paymentId,
@@ -53,6 +58,7 @@ public class PaymentController {
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'WEBHOOK')")
+    @Operation(summary = "Update payment status", description = "Apply a verified payment gateway status callback.")
     @PatchMapping("/{gatewayTransactionId}/status")
     public ResponseEntity<PaymentResponse> updatePaymentStatus(
             @PathVariable String gatewayTransactionId,
@@ -63,12 +69,14 @@ public class PaymentController {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Refund payment", description = "Refund a completed payment. Admin access is required.")
     @PostMapping("/{paymentId}/refund")
     public ResponseEntity<PaymentResponse> refundPayment(@PathVariable Long paymentId) {
         return ResponseEntity.ok(paymentService.refundPayment(paymentId));
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Display pending payments", description = "Return pending payments. Admin access is required.")
     @GetMapping("/pending")
     public ResponseEntity<List<PaymentResponse>> getPendingPayments() {
         return ResponseEntity.ok(paymentService.getStuckPendingPayments());
