@@ -1,20 +1,26 @@
 services:
   postgresdb:
     image: postgres:16-alpine
-    container_name: postgres-db
+    container_name: auction-engine-postgres-db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: docker
       POSTGRES_DB: auctionuserdb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d auctionuserdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     networks:
       - springboot-postgres-net
 
   eurekaserver:
-    image: arunkumar118/docker-eurekaserver:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-eurekaserver:latest
     container_name: docker-eurekaserver
     ports:
       - "8761:8761"
@@ -23,87 +29,107 @@ services:
       - springboot-postgres-net
 
   authservice:
-    image: arunkumar118/docker-authservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-authservice:latest
     container_name: docker-authservice
     ports:
       - "8084:8084"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/authdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: authservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
 
   userservice:
-    image: arunkumar118/docker-userservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-userservice:latest
     container_name: docker-userservice
     ports:
-      - "9000:9000"
+      - "9010:9000"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/auctionuserdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: userservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
 
   auctionservice:
-    image: arunkumar118/docker-auctionservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-auctionservice:latest
     container_name: docker-auctionservice
     ports:
       - "8085:8085"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/auctiondb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: auctionservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
 
   biddingservice:
-    image: arunkumar118/docker-biddingservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-biddingservice:latest
     container_name: docker-biddingservice
     ports:
       - "9007:9007"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/auctionbiddingdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: biddingservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
 
   paymentservice:
-    image: arunkumar118/docker-paymentservice:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-paymentservice:latest
     container_name: docker-paymentservice
     ports:
       - "9001:9001"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresdb:5432/paymentdb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: docker
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eurekaserver:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: paymentservice
     depends_on:
-      - postgresdb
-      - eurekaserver
+      postgresdb:
+        condition: service_healthy
+      eurekaserver:
+        condition: service_started
     restart: on-failure
     networks:
       - springboot-postgres-net
 
   apigateway:
-    image: arunkumar118/docker-apigateway:latest
+    image: ${DOCKERHUB_USERNAME:-arunkumar118}/docker-apigateway:latest
     container_name: docker-apigateway
     ports:
       - "8080:8080"
@@ -113,6 +139,9 @@ services:
       SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_1_URI: http://userservice:9000
       SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_3_URI: http://biddingservice:9007
       SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_4_URI: http://paymentservice:9001
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_6_URI: http://userservice:9000
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_8_URI: http://biddingservice:9007
+      SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_ROUTES_9_URI: http://paymentservice:9001
     depends_on:
       - eurekaserver
       - authservice

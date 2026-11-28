@@ -105,7 +105,7 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
     }
 
     private boolean isPublicEndpoint(String path, HttpMethod method) {
-        if (PUBLIC_PATHS.stream().anyMatch(path::startsWith)) {
+        if (PUBLIC_PATHS.stream().anyMatch(path::startsWith) || path.endsWith("/v3/api-docs")) {
             return true;
         }
         if (HttpMethod.GET.equals(method) && (path.equals("/auctions") || path.startsWith("/auctions/"))) {
