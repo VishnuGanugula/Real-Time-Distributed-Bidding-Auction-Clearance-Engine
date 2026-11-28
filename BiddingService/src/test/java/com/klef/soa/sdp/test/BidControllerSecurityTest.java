@@ -2,6 +2,7 @@ package com.klef.soa.sdp.test;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -82,6 +83,25 @@ class BidControllerSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"auctionId\":1,\"amount\":100}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void adminCanPlaceBidForTheRequestedBidderButUserCannotImpersonate() throws Exception {
+        when(bidService.placeBid(eq(7L), any())).thenReturn(
+                BidResponseDto.builder().bidId(1L).bidderId(7L).amount(BigDecimal.TEN).build());
+
+        mockMvc.perform(post("/bids")
+                        .header("Authorization", bearerToken(1L, "ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bidderId\":7,\"auctionId\":1,\"amount\":100}"))
+                .andExpect(status().isCreated());
+        verify(bidService).placeBid(eq(7L), any());
+
+        mockMvc.perform(post("/bids")
+                        .header("Authorization", bearerToken(42L, "USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bidderId\":7,\"auctionId\":1,\"amount\":100}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

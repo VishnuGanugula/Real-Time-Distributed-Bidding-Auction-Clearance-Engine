@@ -6,7 +6,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -43,13 +45,13 @@ public class BidController {
     }
 
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
-    @Operation(summary = "Place bid", description = "Place a bid as the authenticated user.")
+    @Operation(summary = "Place bid", description = "USER callers may bid only as their token account ID. ADMIN callers may provide bidderId to place a bid for an active user.")
     @PostMapping
     public ResponseEntity<BidResponseDto> placeBid(
             Authentication authentication,
             @Valid @RequestBody BidRequestDto request) {
-        Long userId = Long.valueOf(authentication.getName());
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.placeBid(userId, request));
+        Long bidderId = resolveBidderId(authentication, request.getBidderId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.placeBid(bidderId, request));
     }
 
     @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
@@ -70,5 +72,20 @@ public class BidController {
     @GetMapping("/{auctionId}/highest")
     public ResponseEntity<BidResponseDto> getHighestBid(@PathVariable Long auctionId) {
         return ResponseEntity.ok(service.getHighestBid(auctionId));
+    }
+
+    private Long resolveBidderId(Authentication authentication, Long requestedBidderId) {
+        Long authenticatedUserId = Long.valueOf(authentication.getName());
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch("ROLE_ADMIN"::equals);
+
+        if (isAdmin) {
+            return requestedBidderId != null ? requestedBidderId : authenticatedUserId;
+        }
+        if (requestedBidderId != null && !requestedBidderId.equals(authenticatedUserId)) {
+            throw new AccessDeniedException("A USER can place a bid only with their own bidderId");
+        }
+        return authenticatedUserId;
     }
 }
